@@ -59,6 +59,7 @@ public class PaymentWorkflowImpl implements PaymentWorkflow {
 
     @Override
     public String run(PaymentCommand command) {
+        Workflow.sleep(java.time.Duration.ofMillis(1)); // DELIBERATE BREAK: proves ReplayTest catches it. Do not merge.
         activities.createPayment(command);
         status = "INITIATED";
 
