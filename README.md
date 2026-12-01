@@ -292,10 +292,15 @@ Steps 7 and 8 (full smoke tests, then dropping the old columns) are still to com
 - **Name check:** none of the four markets has one yet, so saving a payee skips it and the name-check endpoint
   answers 422.
 - **Direct Debits.**
-- **Cards, credit cards and reconciliation** have not run outside the UK (market test banks run core modules only).
+
+**Cards, credit cards and reconciliation outside the UK:** the market test banks run every module. Amounts are in
+the market's currency; credit card repayments and refunds name the bank's own accounts in the market's format; the
+offer's minimum payment text uses the market's currency symbol. The tariff numbers (a minimum payment floor of 5,
+the late fee, the referral threshold) are still the UK's figures in the market's currency: each client bank and
+Thredd set the real ones.
 
 **CI test bank per market:** the `e2e-market` job builds each of `us`, `jm`, `ae` and `co` with its own pack, with
-core modules only, and starts the stack on the simulators. `scripts/smoke-market.sh` then checks, through the BFF:
+every module, and starts the stack on the simulators. `scripts/smoke-market.sh` then checks, through the BFF:
 
 - the BFF describes that market (code and currency) and lists no name check;
 - the market's account check refuses a bad account;
@@ -307,7 +312,11 @@ core modules only, and starts the stack on the simulators. `scripts/smoke-market
 - sign-up without a required identity field is refused, and with them it completes, running the market's Atfinity
   workflow with exactly those fields;
 - the market publishes its languages and money decimals, and a new customer's account comes back in the market's
-  format, from both the onboarding result and `/v1/me`.
+  format, from both the onboarding result and `/v1/me`;
+- a debit card tap in the market's currency is approved; the new customer's card puts a hold on, settles, and is
+  declined for not enough money;
+- a credit card is applied for, offered and opened; a tap on it is approved and a repayment completes;
+- a reconciliation run matches every payment and card settlement with Essence.
 
 The stack must run with the bank code the script expects: US `026009593`, Jamaica `77`, UAE `033`, Colombia
 `1001`.
