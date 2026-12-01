@@ -110,6 +110,27 @@ Infrastructure only, for running services from the IDE: `make infra`.
 | PostgreSQL | localhost:5432, db `pbp`, user/password `pbp` |
 | Kafka | localhost:9092 |
 
+## Workflows in flight survive a deploy (replay test)
+
+A payment, onboarding, schedule or credit card statement already running in Temporal must keep working when new
+code is deployed. `ReplayTest` (services/orchestrator, run by every build) replays recorded workflow histories
+against today's workflow code, and fails with a non-determinism error if a change would make Temporal see different
+steps for an old history.
+
+- **Histories:** `services/orchestrator/src/test/resources/replay/<version>/<WorkflowType>/*.json`, simulator data
+  only. Each folder is a version of the code that has run, recorded from the UK test bank with every module after
+  its smoke test:
+  - `uk-before-market-packs` — the UK before any market-pack work;
+  - `uk-before-stage2-workflows` — just before the workflows changed for other markets;
+  - `uk-main-2026-12-01` — main after cards and encryption outside the UK.
+- **When the test fails:** wrap the change in `Workflow.getVersion`. Never re-record or delete a history to make
+  it pass: that history is what a running workflow looks like.
+- **Recording a new version:** run the `replay-record` workflow in GitHub Actions with
+  `[{"label":"uk-main-<date>","ref":"main"}]`, then commit the histories it prints (or uploads) under a new folder.
+  Do this after each release that changes a workflow.
+- **Not covered yet:** other markets' histories (no market is live), and histories of workflows still running at
+  the moment of recording (each recording caught them all finished; a finished history covers every step).
+
 ## What the smoke test proves
 
 The checks are grouped by domain, one file each in `scripts/smoke/`: onboarding, payments, cards, compliance, recon, credit, platform and observability. `scripts/smoke.sh` runs them all in that order; `scripts/smoke.sh <domain>…` runs only those, and each domain sets up what it needs through the fixtures in `scripts/smoke/lib.sh` (Priya, Asha, a payment, a settled card payment). CI runs the whole set, then every domain alone. The checks are the ones below; the step numbers printed during a run follow the domain order, so they differ from this list.

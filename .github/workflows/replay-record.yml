@@ -1,0 +1,80 @@
+# Records Temporal workflow histories for ReplayTest (services/orchestrator). For each version of the code given,
+# it starts that version's UK stack with every module, runs its smoke test, then saves the histories (running and
+# finished) with this branch's exporter. The histories are uploaded as an artifact and printed in the log.
+# Commit them under services/orchestrator/src/test/resources/replay/<label>/. Simulator data only.
+name: replay-record
+
+on:
+  workflow_dispatch:
+    inputs:
+      refs:
+        description: 'JSON list of {"label","ref"} to record, e.g. [{"label":"main-2026-12-01","ref":"main"}]'
+        required: true
+  push:
+    branches: ['replay-record/**']
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ${{ fromJSON(inputs.refs || '[{"label":"uk-before-market-packs","ref":"683b08a0191bdb140ed8da22732cb9c2411ed2bc"},{"label":"uk-before-stage2-workflows","ref":"b425269066669abc595c0195907a8bb7051fad06"},{"label":"uk-main-2026-12-01","ref":"8cceecdeb89ad19eb9c4b5fb846b60a742c25f89"}]') }}
+    name: record (${{ matrix.version.label }})
+    env:
+      PBP_MODULES: onboarding,payments,compliance,cards,creditcards,recon
+    steps:
+      - name: Check out the exporter
+        uses: actions/checkout@v5
+        with:
+          path: tool
+      - name: Check out the version to record
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.version.ref }}
+          path: stack
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Start that version's stack
+        working-directory: stack
+        run: |
+          ./gradlew bootJar --no-daemon
+          docker compose -f infra/compose/docker-compose.yml --profile apps up -d --build
+
+      - name: Wait for services
+        run: |
+          for port in 8090 8082 8084 8085 8086 8089 8083 8080 8081 8087; do
+            for i in $(seq 1 90); do
+              curl -sf "http://localhost:$port/actuator/health" >/dev/null && { echo "port $port up"; break; }
+              sleep 2
+            done
+            curl -sf "http://localhost:$port/actuator/health" >/dev/null || { echo "port $port did not start"; exit 1; }
+          done
+          for i in $(seq 1 90); do curl -sf http://localhost:8180/realms/pbp >/dev/null && break; sleep 2; done
+          for i in $(seq 1 60); do curl -sf http://localhost:3000/ >/dev/null && break; sleep 2; done
+
+      - name: That version's smoke test
+        working-directory: stack
+        shell: bash
+        run: |
+          set -o pipefail
+          ./scripts/smoke.sh 2>&1 | tee smoke.log
+
+      - name: Save the histories
+        working-directory: tool
+        run: |
+          timeout 600 ./gradlew :services:orchestrator:exportReplayHistories --no-daemon -Pout="$RUNNER_TEMP/replay/${{ matrix.version.label }}"
+          cd "$RUNNER_TEMP/replay" && find . -name '*.json' | sort && tar czf "$RUNNER_TEMP/replay.tgz" .
+          echo "---- replay histories (tar.gz, base64) ----"
+          base64 -w 0 "$RUNNER_TEMP/replay.tgz"; echo
+          echo "---- end ----"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: replay-${{ matrix.version.label }}
+          path: ${{ runner.temp }}/replay
