@@ -6,6 +6,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.MultiGauge;
 import io.micrometer.core.instrument.Tags;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -33,11 +34,11 @@ public class SchemeWindowMetrics {
     @Scheduled(fixedDelayString = "${pbp.observability.collect-ms:15000}")
     public void refresh() {
         Instant now = Instant.now();
-        List<MultiGauge.Row<?>> rows = market.paymentSchemes().stream()
-                .map(s -> MultiGauge.Row.of(Tags.of("scheme", s.code(), "instant", String.valueOf(s.instant())),
-                        isOpen(s, now) ? 1 : 0))
-                .map(r -> (MultiGauge.Row<?>) r)
-                .toList();
+        List<MultiGauge.Row<?>> rows = new ArrayList<>();
+        for (PaymentScheme s : market.paymentSchemes()) {
+            rows.add(MultiGauge.Row.of(Tags.of("scheme", s.code(), "instant", String.valueOf(s.instant())),
+                    isOpen(s, now) ? 1 : 0));
+        }
         open.register(rows, true);
     }
 
