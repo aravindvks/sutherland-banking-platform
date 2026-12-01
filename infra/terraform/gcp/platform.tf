@@ -344,6 +344,7 @@ locals {
     "db-user",
     "db-password",
     "webhook-secret",
+    "pbp-field-encryption-keys",
     "spring-kafka-properties-sasl-jaas-config",
     "spring-ssl-bundle-pem-redis-truststore-certificate",
   ]
@@ -351,6 +352,7 @@ locals {
     "db-user"                                            = "pbpadmin"
     "db-password"                                        = var.postgres_password
     "webhook-secret"                                     = var.webhook_secret
+    "pbp-field-encryption-keys"                          = var.field_encryption_keys
     "spring-kafka-properties-sasl-jaas-config"           = "org.apache.kafka.common.security.plain.PlainLoginModule required username=\"${google_service_account.kafka.email}\" password=\"${google_service_account_key.kafka.private_key}\";"
     "spring-ssl-bundle-pem-redis-truststore-certificate" = google_redis_instance.cache.server_ca_certs[0].cert
   }

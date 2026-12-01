@@ -216,6 +216,9 @@ services:
       # -Pmarket / PBP_MARKET, or the services refuse to start. PBP_BANK_CODE is this bank's code in that market.
       PBP_MARKET: ${PBP_MARKET:-uk}
       PBP_BANK_CODE: ${PBP_BANK_CODE:-200001}
+      # Field encryption for identity numbers at sign-up (kid:base64 of 32 bytes). This key is for local and CI stacks
+      # only and is public; real environments take theirs from the secret store (pbp-<env>-pbp-field-encryption-keys).
+      PBP_FIELD_ENCRYPTION_KEYS: ${PBP_FIELD_ENCRYPTION_KEYS:-dev1:cGJwLWRldi1vbmx5LWZpZWxkLWtleS1ub3QtcHJvZCE=}
       DB_HOST: postgres
       SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "10"
       KAFKA_BOOTSTRAP: kafka:29092

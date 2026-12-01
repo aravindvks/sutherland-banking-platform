@@ -239,6 +239,7 @@ locals {
     "db-user"                                  = "pbpadmin"
     "db-password"                              = var.postgres_password
     "webhook-secret"                           = var.webhook_secret
+    "pbp-field-encryption-keys"                = var.field_encryption_keys
     "spring-kafka-properties-sasl-jaas-config" = "org.apache.kafka.common.security.plain.PlainLoginModule required username=\"$ConnectionString\" password=\"${azurerm_eventhub_namespace_authorization_rule.services.primary_connection_string}\";"
   }
 }

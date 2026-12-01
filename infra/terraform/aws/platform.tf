@@ -325,6 +325,7 @@ locals {
     "db-user"                                 = "pbpadmin"
     "db-password"                             = var.postgres_password
     "webhook-secret"                          = var.webhook_secret
+    "pbp-field-encryption-keys"               = var.field_encryption_keys
     "spring-kafka-properties-sasl-jaas-config" = "org.apache.kafka.common.security.scram.ScramLoginModule required username=\"pbp\" password=\"${var.kafka_password}\";"
   }
 }

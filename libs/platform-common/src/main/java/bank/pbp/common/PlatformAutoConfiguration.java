@@ -35,6 +35,13 @@ import org.springframework.kafka.listener.RecordInterceptor;
 public class PlatformAutoConfiguration {
 
     /** The built-in market pack must be the market this deployment is for (docs/design/market-packs.md). */
+    /** Field encryption for identity numbers; empty when PBP_FIELD_ENCRYPTION_KEYS is not set. */
+    @Bean
+    @org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
+    bank.pbp.common.crypto.FieldEncryption fieldEncryption(@Value("${pbp.field-encryption.keys:}") String keys) {
+        return new bank.pbp.common.crypto.FieldEncryption(keys);
+    }
+
     @Bean
     org.springframework.beans.factory.SmartInitializingSingleton marketGuard(
             @Value("${pbp.market:uk}") String market,

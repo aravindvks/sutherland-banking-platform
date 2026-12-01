@@ -52,6 +52,12 @@ variable "webhook_secret" {
   sensitive   = true
 }
 
+variable "field_encryption_keys" {
+  description = "Keys that encrypt identity numbers at sign-up, as kid:base64 of 32 random bytes (openssl rand -base64 32); new key first when rotating, e.g. k2:...,k1:.... Stored in the secret store; never commit it."
+  type        = string
+  sensitive   = true
+}
+
 variable "admin_cidrs" {
   description = "Addresses allowed to the Key Vault and Storage data planes besides the cluster (the machine running Terraform)."
   type        = list(string)

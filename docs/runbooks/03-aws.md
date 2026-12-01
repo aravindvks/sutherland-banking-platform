@@ -10,7 +10,7 @@
 - **Tools on the operator's machine**: AWS CLI v2, `kubectl`, `helm`, Terraform 1.6+ (for the Terraform path).
 - **Decisions** from the common runbook, section 2: environment name, modules, network range (default `10.30.0.0/16`).
 
-**Terraform path**: in `infra/terraform/aws`, copy `terraform.tfvars.example` and `backend.hcl.example`. Fill in `region`, `env`, `vpc_cidr` and `thredd_ehi_source_cidrs`; pass `postgres_password`, `kafka_password` and `webhook_secret` as `TF_VAR_*` environment variables. Then `terraform init -backend-config=backend.hcl` and `terraform apply`. The state lives in an S3 bucket with a DynamoDB lock table, both created beforehand (`backend.hcl`).
+**Terraform path**: in `infra/terraform/aws`, copy `terraform.tfvars.example` and `backend.hcl.example`. Fill in `region`, `env`, `vpc_cidr` and `thredd_ehi_source_cidrs`; pass `postgres_password`, `kafka_password` and `webhook_secret`, `field_encryption_keys` as `TF_VAR_*` environment variables. Then `terraform init -backend-config=backend.hcl` and `terraform apply`. The state lives in an S3 bucket with a DynamoDB lock table, both created beforehand (`backend.hcl`).
 
 ## 2. Network (VPC)
 
@@ -95,7 +95,7 @@ Write down: the primary endpoint (manifest: `config.REDIS_HOST`; `values-aws.yam
 
 | Create | Setting | Terraform |
 | --- | --- | --- |
-| Secrets `pbp-<env>-db-user`, `-db-password`, `-webhook-secret`, `-spring-kafka-properties-sasl-jaas-config` | In Secrets Manager, encrypted with the KMS key; as in the common runbook section 5 | `aws_secretsmanager_secret.service` |
+| Secrets `pbp-<env>-db-user`, `-db-password`, `-webhook-secret`, `-pbp-field-encryption-keys`, `-spring-kafka-properties-sasl-jaas-config` | In Secrets Manager, encrypted with the KMS key; as in the common runbook section 5 | `aws_secretsmanager_secret.service` |
 | Role `pbp-<env>-external-secrets` | Trusted by EKS Pod Identity; may read secrets named `pbp-<env>-*` and decrypt with the KMS key | `aws_iam_role.external_secrets` |
 | Pod Identity association | Service account `external-secrets` in namespace `external-secrets` → the role above | `aws_eks_pod_identity_association.external_secrets` |
 

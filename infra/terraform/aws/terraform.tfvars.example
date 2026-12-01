@@ -6,5 +6,6 @@ vpc_cidr = "10.30.0.0/16"
 # postgres_password = "..."   # TF_VAR_postgres_password
 # kafka_password    = "..."   # TF_VAR_kafka_password
 # webhook_secret    = "..."   # TF_VAR_webhook_secret
+# field_encryption_keys = "k1:..."   # TF_VAR_field_encryption_keys: k1: then `openssl rand -base64 32`
 
 thredd_ehi_source_cidrs = []  # from Thredd; also set ehiLoadBalancer.sourceRanges in values-aws.yaml
