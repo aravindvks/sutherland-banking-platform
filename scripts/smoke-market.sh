@@ -172,7 +172,8 @@ echo "$info" | grep -q "\"workflowCode\":\"$KYC\"" && [ "$got" = "$want" ] \
 
 step "The new customer's account in the market's format, for others to pay"
 ACC_NO=$(echo "$st" | field accountNumber)
-echo "$st" | grep -q '"identifier":{"scheme":"[A-Z_]*","fields":{' && echo "$st" | grep -q "$OWN_BANK" \
+# Key order inside the JSON varies, so look for the identifier and the bank's code in it.
+echo "$st" | grep -q '"identifier":{' && echo "$st" | grep -o '"identifier":{.*' | grep -q "$OWN_BANK" \
   && pass "Onboarding result gives the account as $(echo "$st" | grep -o '"identifier":{[^}]*}}')" \
   || fail "Expected the account in the market's format with bank $OWN_BANK, got $st"
 if [ "$AUTH" = 1 ]; then NEW_H="$ASHA_H0"; else NEW_H="X-Customer-Id: $NEW"; fi
