@@ -71,5 +71,6 @@ export const fieldOptions = (field: AccountField): string[] | null =>
   /^[A-Z_]+(\|[A-Z_]+)+$/.test(field.pattern) ? field.pattern.split('|') : null;
 
 /** The button text for a scheme: "Faster Payment · free", "CHAPS · £20, same day". */
-export const choiceLabel = (s: PaymentScheme, name: string, fee: (v: string) => string) =>
-  `${name} · ${Number(s.fee) > 0 ? fee(s.fee) : 'free'}${hasHours(s) ? ', same day' : ''}`;
+export const choiceLabel = (s: PaymentScheme, name: string, fee: (v: string) => string,
+  tr: (text: string) => string = (x) => x) =>
+  `${name} · ${Number(s.fee) > 0 ? fee(s.fee) : tr('free')}${hasHours(s) ? tr(', same day') : ''}`;

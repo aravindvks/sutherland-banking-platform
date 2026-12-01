@@ -20,8 +20,15 @@ public final class JmAccountScheme implements AccountIdentifierScheme {
     public static final String ACCOUNT_NUMBER = "accountNumber";
 
     private final List<Field> fields;
+    private final String ownBranch;
 
     JmAccountScheme(String bankPattern, String branchPattern, String accountPattern) {
+        this(bankPattern, branchPattern, accountPattern, "1");
+    }
+
+    /** @param ownBranch the branch this bank's online accounts belong to (pbp.market.jm.own-branch) */
+    JmAccountScheme(String bankPattern, String branchPattern, String accountPattern, String ownBranch) {
+        this.ownBranch = ownBranch;
         this.fields = List.of(
                 new Field(BANK_CODE, "Bank code", bankPattern, "is not a bank code", Optional.empty()),
                 new Field(BRANCH_CODE, "Branch", branchPattern, "is not a branch code", Optional.empty()),
@@ -32,6 +39,11 @@ public final class JmAccountScheme implements AccountIdentifierScheme {
     public static AccountIdentifier of(String bankCode, String branchCode, String accountNumber) {
         return new AccountIdentifier(SCHEME, Map.of(BANK_CODE, bankCode, BRANCH_CODE, branchCode,
                 ACCOUNT_NUMBER, accountNumber));
+    }
+
+    @Override
+    public java.util.Optional<AccountIdentifier> ownAccount(String bankCode, String accountNumber) {
+        return java.util.Optional.of(of(bankCode, ownBranch, accountNumber));
     }
 
     @Override

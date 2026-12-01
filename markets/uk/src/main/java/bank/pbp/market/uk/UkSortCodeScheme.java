@@ -24,6 +24,11 @@ public final class UkSortCodeScheme implements AccountIdentifierScheme {
     }
 
     @Override
+    public java.util.Optional<AccountIdentifier> ownAccount(String bankCode, String accountNumber) {
+        return java.util.Optional.of(of(bankCode, accountNumber));
+    }
+
+    @Override
     public String scheme() {
         return SCHEME;
     }

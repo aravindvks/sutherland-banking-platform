@@ -100,4 +100,15 @@ class UkMarketPackTest {
             assertThat(uk.identity().workflow("BUSINESS")).isEqualTo("BUSINESS_KYB_STANDARD");
         });
     }
+
+    @Test
+    void englishPenceAndTheSortCodeAccount() {
+        context.run(c -> {
+            MarketPack uk = c.getBean(MarketPack.class);
+            assertThat(uk.languages()).extracting(java.util.Locale::toLanguageTag).containsExactly("en-GB");
+            assertThat(uk.displayDecimals()).isEqualTo(2);
+            assertThat(uk.accountIdentifiers().ownAccount("200001", "41550198").orElseThrow().fields())
+                    .containsEntry("sortCode", "200001").containsEntry("accountNumber", "41550198");
+        });
+    }
 }

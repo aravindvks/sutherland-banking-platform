@@ -72,4 +72,11 @@ class JmMarketPackTest {
             assertThat(id.workflow("BUSINESS")).isEqualTo("JM_KYB_BUSINESS");
         });
     }
+
+    @Test
+    void ownAccountUsesTheConfiguredBranch() {
+        context.withPropertyValues("pbp.market.jm.own-branch=204").run(c -> assertThat(c.getBean(MarketPack.class)
+                .accountIdentifiers().ownAccount("77", "41550198").orElseThrow().fields())
+                .containsEntry("bankCode", "77").containsEntry("branchCode", "204"));
+    }
 }

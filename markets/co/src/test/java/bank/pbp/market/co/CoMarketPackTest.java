@@ -70,4 +70,15 @@ class CoMarketPackTest {
             assertThat(id.workflow("BUSINESS")).isEqualTo("CO_KYB_BUSINESS");
         });
     }
+
+    @Test
+    void spanishFirstPesosWholeAndOwnAccounts() {
+        context.run(c -> {
+            MarketPack co = c.getBean(MarketPack.class);
+            assertThat(co.languages()).extracting(java.util.Locale::toLanguageTag).containsExactly("es-CO", "en-US");
+            assertThat(co.displayDecimals()).isZero();
+            assertThat(co.accountIdentifiers().ownAccount("1001", "41550198").orElseThrow().fields())
+                    .containsEntry("bankCode", "1001").containsEntry("accountType", "SAVINGS");
+        });
+    }
 }

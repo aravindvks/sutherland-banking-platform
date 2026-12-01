@@ -28,6 +28,22 @@ public interface MarketPack {
     /** Formatting for screens and messages. */
     Locale locale();
 
+    /**
+     * The languages the customer screens offer, the first being the default: the market's locale alone in most
+     * markets; Arabic beside English in the UAE, Spanish then English in Colombia.
+     */
+    default List<Locale> languages() {
+        return List.of(locale());
+    }
+
+    /**
+     * Decimals to show money with: the currency's own (two for GBP, USD, JMD and AED), or fewer where the market
+     * writes amounts that way (Colombian pesos, whole). Amounts are still stored and sent with two decimals.
+     */
+    default int displayDecimals() {
+        return currency().getDefaultFractionDigits();
+    }
+
     /** Weekends and public holidays. */
     BusinessCalendar calendar();
 

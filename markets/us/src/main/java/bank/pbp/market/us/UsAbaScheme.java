@@ -45,6 +45,12 @@ public final class UsAbaScheme implements AccountIdentifierScheme {
         return sum % 10 == 0;
     }
 
+    /** This bank's accounts opened online are checking accounts under its routing number. */
+    @Override
+    public java.util.Optional<AccountIdentifier> ownAccount(String bankCode, String accountNumber) {
+        return java.util.Optional.of(of(bankCode, accountNumber, "CHECKING"));
+    }
+
     @Override
     public String scheme() {
         return SCHEME;

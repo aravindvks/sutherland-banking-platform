@@ -34,6 +34,12 @@ public final class CoAccountScheme implements AccountIdentifierScheme {
                 ACCOUNT_TYPE, accountType));
     }
 
+    /** This bank's accounts opened online are savings accounts. */
+    @Override
+    public java.util.Optional<AccountIdentifier> ownAccount(String bankCode, String accountNumber) {
+        return java.util.Optional.of(of(bankCode, accountNumber, "SAVINGS"));
+    }
+
     @Override
     public String scheme() {
         return SCHEME;

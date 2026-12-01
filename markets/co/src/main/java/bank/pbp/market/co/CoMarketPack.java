@@ -118,6 +118,18 @@ public final class CoMarketPack implements MarketPack {
         return Locale.forLanguageTag("es-CO");
     }
 
+    /** Spanish, with English as the alternative. */
+    @Override
+    public List<Locale> languages() {
+        return List.of(Locale.forLanguageTag("es-CO"), Locale.forLanguageTag("en-US"));
+    }
+
+    /** Pesos are shown whole by convention (design 4.7); amounts are still stored and sent with two decimals. */
+    @Override
+    public int displayDecimals() {
+        return 0;
+    }
+
     @Override
     public BusinessCalendar calendar() {
         return calendar;
