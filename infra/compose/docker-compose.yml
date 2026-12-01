@@ -244,6 +244,8 @@ services:
       # Traces to the collector (LLD section 15); every request sampled locally.
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       PBP_ENV: local
+      # CI test banks: schemes with hours open this long after a payment is checked (e.g. PT20S). Empty: real hours.
+      PBP_TEST_SCHEME_OPENS_IN: ${PBP_TEST_SCHEME_OPENS_IN:-}
     depends_on: &app-deps
       postgres: { condition: service_healthy }
       kafka-topics: { condition: service_completed_successfully }

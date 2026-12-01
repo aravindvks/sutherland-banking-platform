@@ -128,7 +128,15 @@ curl -sf -X POST "$BFF/v1/staff/payments/$CH/decision" -H 'Content-Type: applica
   -d '{"decision":"APPROVE","note":"Called the customer (smoke test)"}' >/dev/null
 DOW=$(TZ=Europe/London date +%u); HM=$(TZ=Europe/London date +%H%M)
 HOLIDAYS=" 2026-12-25 2026-12-28 2027-01-01 2027-03-26 2027-03-29 2027-05-03 2027-05-31 2027-08-30 2027-12-27 2027-12-28 "
-if [ "$DOW" -le 5 ] && [ "$HM" -ge 0600 ] && [ "$HM" -lt 1730 ] && ! echo "$HOLIDAYS" | grep -q " $TODAY "; then
+if [ -n "${PBP_TEST_SCHEME_OPENS_IN:-}" ]; then
+  # Test bank: CHAPS is treated as closed for a few seconds, so the payment queues, is released and settles.
+  p=$(wait_payment "$CH" "QUEUED|COMPLETED|REJECTED|FAILED")
+  [ "$(pstatus "$CH")" = QUEUED ] || fail "Expected QUEUED while CHAPS is closed (test bank), got $p"
+  p=$(wait_payment "$CH" "COMPLETED|REJECTED|FAILED" 90)
+  echo "$p" | grep -q '"status":"COMPLETED"' && echo "$p" | grep -q '"fee":"20.00"' && echo "$p" | grep -q 'CHAPS is closed' \
+    && pass "Approved; queued while CHAPS was closed, released when it opened, settled with a £20 fee" \
+    || fail "Expected the queued CHAPS payment COMPLETED with a £20 fee, got $p"
+elif [ "$DOW" -le 5 ] && [ "$HM" -ge 0600 ] && [ "$HM" -lt 1730 ] && ! echo "$HOLIDAYS" | grep -q " $TODAY "; then
   p=$(wait_payment "$CH" "COMPLETED|REJECTED|FAILED|QUEUED")
   echo "$p" | grep -q '"status":"COMPLETED"' && echo "$p" | grep -q '"fee":"20.00"' && echo "$p" | grep -q 'Approved by' \
     && pass "Approved and settled by CHAPS; £20 fee charged" || fail "Expected COMPLETED with a £20 fee, got $p"

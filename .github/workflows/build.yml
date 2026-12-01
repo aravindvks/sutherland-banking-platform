@@ -138,6 +138,9 @@ jobs:
         include:
           - set: bank-1-everything
             modules: onboarding,payments,compliance,cards,creditcards,recon
+            # CHAPS treated as closed for 20 seconds, so a queued payment is seen released and settled at any hour.
+            # The other banks keep real CHAPS hours.
+            scheme_opens_in: PT20S
           - set: bank-2-no-credit-cards
             modules: onboarding,payments,compliance,cards,recon
           - set: bank-3-corporate
@@ -149,6 +152,7 @@ jobs:
     name: e2e (${{ matrix.set }})
     env:
       PBP_MODULES: ${{ matrix.modules }}
+      PBP_TEST_SCHEME_OPENS_IN: ${{ matrix.scheme_opens_in }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -258,6 +262,8 @@ jobs:
       PBP_BANK_CODE: ${{ matrix.bank-code }}
       # Every module, so cards, credit cards and reconciliation are proven in each market too.
       PBP_MODULES: onboarding,payments,compliance,cards,creditcards,recon
+      # Schemes with hours (WIRE, RTGS, UAEFTS, CUD) closed for 20 seconds: each payment must queue, then settle.
+      PBP_TEST_SCHEME_OPENS_IN: PT20S
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
