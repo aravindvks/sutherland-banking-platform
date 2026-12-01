@@ -267,9 +267,19 @@ Steps 7 and 8 (full smoke tests, then dropping the old columns) are still to com
   The workflow codes are this platform's names, to match to each bank's Atfinity set-up.
 
   **Identity numbers:** the bank keeps no copy. Error messages name the field, never the value, and requests and
-  commands print field names only. They do still travel to Atfinity in the onboarding command, so they sit in
-  the outbox table, Kafka and Temporal history, as name and e-mail do today. Before real customers' data is used,
-  encrypt those payloads (a Temporal payload codec, and field encryption on the onboarding topic).
+  commands print field names only.
+  - **Encrypted in transit:** the BFF encrypts each value (AES-256-GCM, `bank.pbp.common.crypto.FieldCipher`, the
+    field name authenticated with it) before the onboarding command is written. The outbox table, Kafka, the
+    orchestrator and Temporal history only ever hold `enc:v1:…`. The Atfinity adapter decrypts just before calling
+    Atfinity, and refuses values in clear.
+  - **Idempotency hash:** the request hash in the idempotency store uses keyed fingerprints of the values, so it
+    cannot be reversed by trying every 9-digit number.
+  - **Keys:** `PBP_FIELD_ENCRYPTION_KEYS` (`kid:base64`, new key first when rotating), from the secret store
+    (`pbp-<env>-pbp-field-encryption-keys`; each cloud's Terraform takes `field_encryption_keys`). Without a key,
+    sign-up with identity fields is refused with 503, never sent in clear. UK sign-up has no identity fields and
+    does not need one. Compose uses a public dev-only key.
+  - **Proof:** each market's test bank reads the onboarding topic and fails if the identity number appears there
+    in clear.
 
 - **Customer screens:**
   - **Languages:** each pack lists the languages its screens use (`languages()`): English in the UK, US and

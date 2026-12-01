@@ -12,7 +12,7 @@
 - **Tools on the operator's machine**: Azure CLI, `kubectl`, `helm`, Terraform 1.6+ (for the Terraform path).
 - **Decisions** from the common runbook, section 2: environment name, modules, network range (default `10.40.0.0/16`).
 
-**Terraform path**: in `infra/terraform/azure`, copy `terraform.tfvars.example` and `backend.hcl.example`. Fill in `subscription_id`, `env`, `admin_cidrs` (the address you run Terraform from, so it can write Key Vault secrets), `thredd_ehi_source_cidrs`, `web_hostname` and `ehi_hostname`. Pass `postgres_password` and `webhook_secret` as `TF_VAR_*` environment variables. Then `terraform init -backend-config=backend.hcl` and `terraform apply`. The state lives in an Azure Storage container that must exist before `init` (`backend.hcl`).
+**Terraform path**: in `infra/terraform/azure`, copy `terraform.tfvars.example` and `backend.hcl.example`. Fill in `subscription_id`, `env`, `admin_cidrs` (the address you run Terraform from, so it can write Key Vault secrets), `thredd_ehi_source_cidrs`, `web_hostname` and `ehi_hostname`. Pass `postgres_password` and `webhook_secret`, `field_encryption_keys` as `TF_VAR_*` environment variables. Then `terraform init -backend-config=backend.hcl` and `terraform apply`. The state lives in an Azure Storage container that must exist before `init` (`backend.hcl`).
 
 **Two applies.** The first creates everything except the Application Gateway. Upload the TLS certificates to the new Key Vault, set `web_certificate_secret_id` and `ehi_certificate_secret_id`, and apply again (section 9).
 
@@ -100,7 +100,7 @@ Write down: the host name (manifest: `config.REDIS_HOST`; `values-azure.yaml` al
 | --- | --- | --- |
 | Key Vault `pbp-<env>-kv-<suffix>` | Premium; RBAC authorisation; purge protection on, soft delete 90 days; network: deny by default, allow the `aks` subnet, trusted Azure services and `admin_cidrs` | `azurerm_key_vault.kv` |
 | Role for whoever runs Terraform | Key Vault Secrets Officer, to write the secrets below | `azurerm_role_assignment.deployer_secrets` |
-| Secrets `pbp-<env>-db-user`, `-db-password`, `-webhook-secret`, `-spring-kafka-properties-sasl-jaas-config` | As in the common runbook section 5 | `azurerm_key_vault_secret.service` |
+| Secrets `pbp-<env>-db-user`, `-db-password`, `-webhook-secret`, `-pbp-field-encryption-keys`, `-spring-kafka-properties-sasl-jaas-config` | As in the common runbook section 5 | `azurerm_key_vault_secret.service` |
 | Managed identity `pbp-<env>-external-secrets` | With a federated credential for the service account `external-secrets/external-secrets` on the cluster's OIDC issuer; **Key Vault Secrets User** on the vault | `azurerm_user_assigned_identity.external_secrets` and the two resources after it |
 
 In the cluster, install the External Secrets Operator in the namespace `external-secrets`, annotate its service account with `azure.workload.identity/client-id: <external_secrets_client_id>`, and create a `ClusterSecretStore` named `azure-key-vault` pointing at the vault URI with workload identity. No keys are stored in the cluster.

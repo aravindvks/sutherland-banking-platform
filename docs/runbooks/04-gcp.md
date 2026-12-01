@@ -13,7 +13,7 @@
 - **Tools on the operator's machine**: Google Cloud CLI (`gcloud`, with the `gke-gcloud-auth-plugin` component), `kubectl`, `helm`, Terraform 1.6+ (for the Terraform path).
 - **Decisions** from the common runbook, section 2: environment name, modules, network range (default `10.50.0.0/16`, pods `10.56.0.0/14`).
 
-**Terraform path**: in `infra/terraform/gcp`, copy `terraform.tfvars.example` and `backend.hcl.example`. Fill in `project_id`, `env`, `modules` (the same list as Helm's), `thredd_ehi_source_cidrs`, `web_hostname` and `ehi_hostname`; pass `postgres_password` and `webhook_secret` as `TF_VAR_*` environment variables. Then `terraform init -backend-config=backend.hcl` and `terraform apply`. The state lives in a Cloud Storage bucket that must exist before `init` (`backend.hcl`). Terraform switches on the APIs it needs itself.
+**Terraform path**: in `infra/terraform/gcp`, copy `terraform.tfvars.example` and `backend.hcl.example`. Fill in `project_id`, `env`, `modules` (the same list as Helm's), `thredd_ehi_source_cidrs`, `web_hostname` and `ehi_hostname`; pass `postgres_password` and `webhook_secret`, `field_encryption_keys` as `TF_VAR_*` environment variables. Then `terraform init -backend-config=backend.hcl` and `terraform apply`. The state lives in a Cloud Storage bucket that must exist before `init` (`backend.hcl`). Terraform switches on the APIs it needs itself.
 
 ## 2. Network (VPC)
 
@@ -93,7 +93,7 @@ Write down: the host and port (manifest: `config.REDIS_HOST`; `values-gcp.yaml` 
 
 | Create | Setting | Terraform |
 | --- | --- | --- |
-| Secrets `pbp-<env>-db-user`, `-db-password`, `-webhook-secret`, `-spring-kafka-properties-sasl-jaas-config`, `-spring-ssl-bundle-pem-redis-truststore-certificate` | Replicated in `europe-west2` only (UK data residency); as in the common runbook section 5, plus the Redis CA | `google_secret_manager_secret.service`, `google_secret_manager_secret_version.service` |
+| Secrets `pbp-<env>-db-user`, `-db-password`, `-webhook-secret`, `-pbp-field-encryption-keys`, `-spring-kafka-properties-sasl-jaas-config`, `-spring-ssl-bundle-pem-redis-truststore-certificate` | Replicated in `europe-west2` only (UK data residency); as in the common runbook section 5, plus the Redis CA | `google_secret_manager_secret.service`, `google_secret_manager_secret_version.service` |
 | Service account `pbp-<env>-ext-secrets` | **Secret Accessor** on those secrets only; **Workload Identity User** for the Kubernetes service account `external-secrets/external-secrets` | `google_service_account.external_secrets` and the two IAM resources after it |
 
 In the cluster, install the External Secrets Operator in the namespace `external-secrets`, annotate its service account with `iam.gke.io/gcp-service-account: <external_secrets_service_account>`, and create a `ClusterSecretStore` named `gcp-secret-manager` for the project. No keys are stored in the cluster.

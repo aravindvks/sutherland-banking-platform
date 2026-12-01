@@ -52,7 +52,8 @@ config:
   OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector.observability:4318"
   PBP_TRACE_SAMPLING: "0.1"
 
-# Keys expected in the Secret: DB_USER, DB_PASSWORD, WEBHOOK_SECRET, SPRING_KAFKA_PROPERTIES_SASL_JAAS_CONFIG
+# Keys expected in the Secret: DB_USER, DB_PASSWORD, WEBHOOK_SECRET, SPRING_KAFKA_PROPERTIES_SASL_JAAS_CONFIG,
+# PBP_FIELD_ENCRYPTION_KEYS (kid:base64 of a 32-byte key; encrypts identity numbers at sign-up)
 secretName: pbp-secrets
 
 externalSecrets:

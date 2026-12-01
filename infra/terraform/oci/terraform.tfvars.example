@@ -5,6 +5,7 @@ node_image_id     = "ocid1.image.oc1.uk-london-1.xxxx" # Oracle Linux OKE image 
 tenancy_ocid      = "ocid1.tenancy.oc1..xxxx"
 postgres_password = "set-me-from-a-password-manager"
 webhook_secret    = "set-me-from-a-password-manager"
+field_encryption_keys = "k1:set-me-from-openssl-rand-base64-32"
 streaming_user    = "<tenancy name>/<user name>"       # the services' Streaming user (in group streaming_group)
 streaming_auth_token = "set-me-from-a-password-manager" # an auth token of streaming_user
 # modules = ["onboarding", "payments", "compliance", "recon"]  # a bank without cards: no EHI WAF

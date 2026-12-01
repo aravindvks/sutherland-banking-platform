@@ -77,6 +77,12 @@ variable "webhook_secret" {
   sensitive   = true
 }
 
+variable "field_encryption_keys" {
+  description = "Keys that encrypt identity numbers at sign-up, as kid:base64 of 32 random bytes (openssl rand -base64 32); new key first when rotating, e.g. k2:...,k1:.... Stored in the secret store; never commit it."
+  type        = string
+  sensitive   = true
+}
+
 variable "thredd_ehi_source_cidrs" {
   description = "Thredd's published egress ranges; Cloud Armor admits only these to the EHI host name."
   type        = list(string)

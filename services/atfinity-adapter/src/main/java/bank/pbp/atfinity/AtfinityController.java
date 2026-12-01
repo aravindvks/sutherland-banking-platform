@@ -39,10 +39,13 @@ public class AtfinityController {
     private final ObjectMapper mapper;
     private final String secret;
     private final long windowSeconds;
+    private final bank.pbp.common.crypto.FieldEncryption fieldEncryption;
 
     public AtfinityController(AtfinityGateway atfinity, EventPublisher events, ObjectMapper mapper,
                               @Value("${webhook.secret}") String secret,
-                              @Value("${webhook.replay-window-seconds}") long windowSeconds) {
+                              @Value("${webhook.replay-window-seconds}") long windowSeconds,
+                              bank.pbp.common.crypto.FieldEncryption fieldEncryption) {
+        this.fieldEncryption = fieldEncryption;
         this.atfinity = atfinity;
         this.events = events;
         this.mapper = mapper;
@@ -53,7 +56,21 @@ public class AtfinityController {
     @PostMapping("/v1/kyc/cases")
     @ResponseStatus(HttpStatus.CREATED)
     public AtfinityGateway.KycCase openCase(@Valid @RequestBody OpenCase req) {
-        return atfinity.openCase(req.customerId(), req.subjectName(), req.workflowCode(), req.identity());
+        // Identity arrives encrypted (the BFF encrypts it at sign-up); it is decrypted here, just before Atfinity, and
+        // nowhere else. Values in clear are refused, so a missed encryption step cannot slip through unnoticed.
+        java.util.Map<String, String> identity = null;
+        if (req.identity() != null && !req.identity().isEmpty()) {
+            bank.pbp.common.crypto.FieldCipher cipher = fieldEncryption.cipher().orElseThrow(() ->
+                    new bank.pbp.common.error.PbpException("GEN-UNAVAIL-001", 503, "Service unavailable",
+                            "Identity fields need field encryption keys (PBP_FIELD_ENCRYPTION_KEYS)"));
+            try {
+                identity = cipher.decryptValues(req.identity());
+            } catch (IllegalArgumentException e) {
+                throw new bank.pbp.common.error.PbpException("GEN-VALID-001", 400, "Request is not valid",
+                        "identity." + e.getMessage());
+            }
+        }
+        return atfinity.openCase(req.customerId(), req.subjectName(), req.workflowCode(), identity);
     }
 
     @PostMapping("/hooks/atfinity")

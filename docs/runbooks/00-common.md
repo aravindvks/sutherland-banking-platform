@@ -117,6 +117,7 @@ The cloud team fills this in as they provision; each line names where the value 
 | `pbp-<env>-db-user` | Database user for the services |
 | `pbp-<env>-db-password` | Its password |
 | `pbp-<env>-webhook-secret` | Shared secret that signs vendor webhooks (HMAC) |
+| `pbp-<env>-pbp-field-encryption-keys` | Keys that encrypt identity numbers at sign-up (SSN, Emirates ID, TRN, cédula) from the BFF to the Atfinity adapter, so they never sit in clear in the outbox, Kafka or Temporal history. `kid:base64` of 32 random bytes; to rotate, put the new key first (`k2:...,k1:...`) and drop the old one once no sign-up started under it is still running |
 | `pbp-<env>-spring-kafka-properties-sasl-jaas-config` | The full SASL JAAS line for the event service |
 
 **For the vendors**: the fixed outbound IP (for their allow-lists) and the EHI host name (for Thredd).

@@ -47,12 +47,15 @@ public class OnboardingController {
     private final JdbcClient jdbc;
     private final bank.pbp.common.market.MarketPack market;
     private final String bankCode;
+    private final bank.pbp.common.crypto.FieldEncryption fieldEncryption;
 
     public OnboardingController(IdempotencyStore idempotency, EventPublisher events, Caller caller, JdbcClient jdbc,
                                 RestClient.Builder builder,
                                 @Value("${pbp.services.orchestrator-url}") String orchestratorUrl,
                                 bank.pbp.common.market.MarketPack market,
-                                @Value("${pbp.bank.code:${pbp.bank.sort-code}}") String bankCode) {
+                                @Value("${pbp.bank.code:${pbp.bank.sort-code}}") String bankCode,
+                                bank.pbp.common.crypto.FieldEncryption fieldEncryption) {
+        this.fieldEncryption = fieldEncryption;
         this.market = market;
         this.bankCode = bankCode;
         this.idempotency = idempotency;
@@ -73,10 +76,21 @@ public class OnboardingController {
             throw new bank.pbp.common.error.PbpException("GEN-VALID-001", 400, "Request is not valid",
                     "identity." + first.getKey() + " " + first.getValue());
         }
+        // Identity numbers leave this method encrypted: the command goes through the outbox, Kafka and Temporal history,
+        // and only the Atfinity adapter decrypts. Without a key, sign-up with identity is refused, never sent in clear.
+        boolean hasIdentity = request.identity() != null && !request.identity().isEmpty();
+        bank.pbp.common.crypto.FieldCipher cipher = hasIdentity ? fieldEncryption.cipher().orElseThrow(() ->
+                new bank.pbp.common.error.PbpException("GEN-UNAVAIL-001", 503, "Service unavailable",
+                        "Sign-up with identity fields needs field encryption (PBP_FIELD_ENCRYPTION_KEYS)")) : null;
+        Map<String, String> encrypted = hasIdentity ? cipher.encryptValues(request.identity()) : null;
+        // The idempotency store keeps a hash of the request: identity goes in as keyed fingerprints, so the hash of a
+        // 9-digit number cannot be reversed by trying them all. UK requests (no identity) hash exactly as before.
+        SignUp forHash = hasIdentity ? new SignUp(request.customerType(), request.name(), request.email(),
+                fingerprints(cipher, request.identity())) : request;
         String username = caller.username(http);
         String correlationId = Ids.newCorrelationId(JourneyType.ONB);
         Correlation.set(correlationId);
-        Map<String, Object> body = idempotency.once("onboarding:" + idempotencyKey, request, () -> {
+        Map<String, Object> body = idempotency.once("onboarding:" + idempotencyKey, forHash, () -> {
             Map<String, Object> r = new LinkedHashMap<>();
             r.put("onboardingId", Ids.uuidV7().toString());
             r.put("status", "STARTED");
@@ -88,9 +102,9 @@ public class OnboardingController {
             data.put("customerType", request.customerType());
             data.put("name", request.name());
             data.put("email", request.email());
-            if (request.identity() != null && !request.identity().isEmpty()) {
-                // Outside the UK: the identity Atfinity checks (docs/design/market-packs.md, 4.5). Not logged.
-                data.put("identity", request.identity());
+            if (encrypted != null) {
+                // Outside the UK: the identity Atfinity checks (docs/design/market-packs.md, 4.5), each value encrypted.
+                data.put("identity", encrypted);
             }
             if (caller.authEnabled()) {
                 jdbc.sql("INSERT INTO onboarding_owner (onboarding_id, username) VALUES (CAST(:id AS uuid), :u)")
@@ -103,6 +117,12 @@ public class OnboardingController {
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .header(Correlation.HEADER, String.valueOf(body.get("correlationId")))
                 .body(body);
+    }
+
+    private static Map<String, String> fingerprints(bank.pbp.common.crypto.FieldCipher cipher, Map<String, String> values) {
+        Map<String, String> out = new java.util.TreeMap<>();
+        values.forEach((k, v) -> out.put(k, v == null ? null : cipher.fingerprint(k, v.trim())));
+        return out;
     }
 
     @GetMapping("/{onboardingId}")

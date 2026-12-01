@@ -11,7 +11,7 @@
 - **Tools on the operator's machine**: OCI CLI, `kubectl`, `helm`, Terraform 1.6+ (for the Terraform path).
 - **Decisions** from the common runbook, section 2: environment name, modules, network range (default `10.20.0.0/16`).
 
-**Terraform path**: in `infra/terraform/oci`, copy `terraform.tfvars.example` and `backend.hcl.example`, fill in `tenancy_ocid`, `compartment_id`, `env`, `modules`, `node_image_id`, `postgres_password`, `webhook_secret`, `streaming_user`, `streaming_auth_token` and `thredd_ehi_source_cidrs`, then `terraform init -backend-config=backend.hcl` and `terraform apply`. It creates everything in sections 2 to 9. Before applying, create the Streaming user, its group (`streaming_group`, default `pbp-streaming`) and an auth token (section 5); Terraform does not create users.
+**Terraform path**: in `infra/terraform/oci`, copy `terraform.tfvars.example` and `backend.hcl.example`, fill in `tenancy_ocid`, `compartment_id`, `env`, `modules`, `node_image_id`, `postgres_password`, `webhook_secret`, `field_encryption_keys`, `streaming_user`, `streaming_auth_token` and `thredd_ehi_source_cidrs`, then `terraform init -backend-config=backend.hcl` and `terraform apply`. It creates everything in sections 2 to 9. Before applying, create the Streaming user, its group (`streaming_group`, default `pbp-streaming`) and an auth token (section 5); Terraform does not create users.
 
 ## 2. Network (VCN)
 
@@ -98,7 +98,7 @@ Write down: the primary endpoint (manifest: `config.REDIS_HOST`).
 | Vault `pbp-<env>-vault` | Default vault | `oci_kms_vault.vault` |
 | Master key `pbp-<env>-master` | AES-256; encrypts the secrets and the buckets | `oci_kms_key.master` |
 | Secret `pbp-<env>-postgres-password` | Admin password | `oci_vault_secret.postgres` |
-| Secrets `pbp-<env>-db-user`, `-db-password`, `-webhook-secret`, `-spring-kafka-properties-sasl-jaas-config` | As in the common runbook section 5 | `oci_vault_secret.service` |
+| Secrets `pbp-<env>-db-user`, `-db-password`, `-webhook-secret`, `-pbp-field-encryption-keys`, `-spring-kafka-properties-sasl-jaas-config` | As in the common runbook section 5 | `oci_vault_secret.service` |
 | Dynamic group `pbp-<env>-workers` | In the tenancy: every instance in the compartment (the OKE worker nodes) | `oci_identity_dynamic_group.workers` |
 | Policy `pbp-<env>-access` | The dynamic group may read secrets in the compartment (External Secrets uses the nodes' instance principal) | `oci_identity_policy.access` |
 

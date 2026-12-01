@@ -195,9 +195,10 @@ resource "oci_vault_secret" "postgres" {
 # (deploy/helm/pbp/templates/external-secret.yaml). Same names on every cloud.
 locals {
   service_secrets = {
-    "db-user"        = "pbpadmin"
-    "db-password"    = var.postgres_password
-    "webhook-secret" = var.webhook_secret
+    "db-user"                   = "pbpadmin"
+    "db-password"               = var.postgres_password
+    "webhook-secret"            = var.webhook_secret
+    "pbp-field-encryption-keys" = var.field_encryption_keys
     # Streaming takes SASL PLAIN with <tenancy>/<user>/<stream pool OCID> and an auth token.
     "spring-kafka-properties-sasl-jaas-config" = "org.apache.kafka.common.security.plain.PlainLoginModule required username=\"${var.streaming_user}/${oci_streaming_stream_pool.kafka.id}\" password=\"${var.streaming_auth_token}\";"
   }

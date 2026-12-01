@@ -5,6 +5,7 @@ env             = "dev"
 
 # postgres_password = "..."   # TF_VAR_postgres_password
 # webhook_secret    = "..."   # TF_VAR_webhook_secret
+# field_encryption_keys = "k1:..."   # TF_VAR_field_encryption_keys: k1: then `openssl rand -base64 32`
 
 admin_cidrs             = []  # your address, so Terraform can write Key Vault secrets
 thredd_ehi_source_cidrs = []  # from Thredd

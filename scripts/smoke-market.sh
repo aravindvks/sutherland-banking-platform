@@ -28,7 +28,7 @@ case "$MARKET" in
     BAD='{"scheme":"US_ABA","fields":{"routingNumber":"021000022","accountNumber":"000123456789","accountType":"CHECKING"}}'
     TRIES="RTP:-:COMPLETED ACH:ACH:COMPLETED WIRE:WIRE:COMPLETED|QUEUED"
     LANGS='"en-US"'; DECIMALS=2
-    OWN_BANK=026009593; INBOUND=RTP; KYC=US_CIP_INDIVIDUAL; MISSING=taxId
+    OWN_BANK=026009593; INBOUND=RTP; KYC=US_CIP_INDIVIDUAL; MISSING=taxId; SECRET=123-45-6789
     ID='{"taxId":"123-45-6789","dateOfBirth":"1990-04-01","addressLine1":"1 Main St","city":"Albany","state":"NY","zipCode":"12207"}'
     ID_BAD='{"dateOfBirth":"1990-04-01","addressLine1":"1 Main St","city":"Albany","state":"NY","zipCode":"12207"}'
     RAVI='{"scheme":"US_ABA","fields":{"routingNumber":"026009593","accountNumber":"41550198","accountType":"CHECKING"}}' ;;
@@ -38,7 +38,7 @@ case "$MARKET" in
     BAD='{"scheme":"JM_ACCOUNT","fields":{"bankCode":"12","branchCode":"10101","accountNumber":"12"}}'
     TRIES="ACH:-:COMPLETED RTGS:RTGS:COMPLETED|QUEUED"
     LANGS='"en-JM"'; DECIMALS=2
-    OWN_BANK=77; INBOUND=ACH; KYC=JM_KYC_INDIVIDUAL; MISSING=trn
+    OWN_BANK=77; INBOUND=ACH; KYC=JM_KYC_INDIVIDUAL; MISSING=trn; SECRET=123-456-789
     ID='{"trn":"123-456-789","idType":"PASSPORT","idNumber":"A1234567","dateOfBirth":"1990-04-01"}'
     ID_BAD='{"idType":"PASSPORT","idNumber":"A1234567","dateOfBirth":"1990-04-01"}'
     RAVI='{"scheme":"JM_ACCOUNT","fields":{"bankCode":"77","branchCode":"1","accountNumber":"41550198"}}' ;;
@@ -48,7 +48,7 @@ case "$MARKET" in
     BAD='{"scheme":"IBAN","fields":{"iban":"AE430260001015333439101"}}'
     TRIES="AANI:-:COMPLETED UAEFTS:UAEFTS:COMPLETED|QUEUED"
     LANGS='"en-AE","ar-AE"'; DECIMALS=2
-    OWN_BANK=033; INBOUND=AANI; KYC=AE_KYC_INDIVIDUAL; MISSING=emiratesId
+    OWN_BANK=033; INBOUND=AANI; KYC=AE_KYC_INDIVIDUAL; MISSING=emiratesId; SECRET=784-1990-1234567-1
     ID='{"emiratesId":"784-1990-1234567-1","dateOfBirth":"1990-04-01"}'
     ID_BAD='{"dateOfBirth":"1990-04-01"}'
     RAVI='{"scheme":"IBAN","fields":{"iban":"AE110330000000041550198"}}' ;;
@@ -58,7 +58,7 @@ case "$MARKET" in
     BAD='{"scheme":"CO_ACCOUNT","fields":{"bankCode":"1007","accountNumber":"123456789","accountType":"AHORROS"}}'
     TRIES="BREB:-:COMPLETED ACH:ACH:COMPLETED CUD:CUD:COMPLETED|QUEUED"
     LANGS='"es-CO","en-US"'; DECIMALS=0
-    OWN_BANK=1001; INBOUND=BREB; KYC=CO_KYC_INDIVIDUAL; MISSING=documentNumber
+    OWN_BANK=1001; INBOUND=BREB; KYC=CO_KYC_INDIVIDUAL; MISSING=documentNumber; SECRET=1023456789
     ID='{"documentType":"CC","documentNumber":"1023456789","dateOfBirth":"1990-04-01"}'
     ID_BAD='{"documentType":"CC","dateOfBirth":"1990-04-01"}'
     RAVI='{"scheme":"CO_ACCOUNT","fields":{"bankCode":"1001","accountNumber":"41550198","accountType":"SAVINGS"}}' ;;
@@ -169,6 +169,20 @@ got=$(echo "$info" | sed 's/.*"identityFields":\[\([^]]*\)\].*/\1/' | tr -d '"')
 echo "$info" | grep -q "\"workflowCode\":\"$KYC\"" && [ "$got" = "$want" ] \
   && pass "Customer $NEW onboarded; Atfinity case $CASE ran $KYC with fields $got" \
   || fail "Expected workflow $KYC with fields $want, got: $info"
+
+step "The identity number crossed Kafka encrypted (it is decrypted only in the Atfinity adapter)"
+COMPOSE="$HERE/../infra/compose/docker-compose.yml"
+if command -v docker >/dev/null 2>&1 && docker compose -f "$COMPOSE" ps kafka >/dev/null 2>&1; then
+  msgs=$(docker compose -f "$COMPOSE" exec -T kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server kafka:29092 \
+    --topic onboarding-commands --from-beginning --timeout-ms 15000 2>/dev/null || true)
+  ours=$(echo "$msgs" | grep "$ONB" || true)
+  [ -n "$ours" ] || fail "No onboarding command for $ONB on the onboarding-commands topic"
+  echo "$ours" | grep -q -- "$SECRET" && fail "The identity number is in clear on Kafka: $(echo "$ours" | head -c 400)"
+  echo "$ours" | grep -q 'enc:v1:' && pass "The onboarding command on Kafka carries $MISSING as enc:v1:… and never in clear" \
+    || fail "Expected encrypted identity in the onboarding command, got $(echo "$ours" | head -c 400)"
+else
+  echo "  SKIP Kafka not reachable through docker compose here"
+fi
 
 step "The new customer's account in the market's format, for others to pay"
 ACC_NO=$(echo "$st" | field accountNumber)
