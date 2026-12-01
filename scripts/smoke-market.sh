@@ -284,7 +284,11 @@ fi
 
 # Observability for this market: the payment on a scheme with hours is one trace, its metrics carry the market and
 # scheme, its log lines are in Loki, and no identity number or card number reached any log.
-if [ -n "${HOURS_ID:-}" ] && curl -sf "$PROM/-/ready" >/dev/null 2>&1 && curl -sf "$TEMPO/ready" >/dev/null 2>&1; then
+if [ -n "${HOURS_ID:-}" ] && curl -sf "$PROM/-/ready" >/dev/null 2>&1; then
+  # Prometheus up means the observability stack runs: Tempo and Loki must answer too (they take ~20 s to be ready).
+  for _ in $(seq 1 45); do curl -sf "$TEMPO/ready" >/dev/null 2>&1 && curl -sf "$LOKI/ready" >/dev/null 2>&1 && break; sleep 2; done
+  curl -sf "$TEMPO/ready" >/dev/null 2>&1 || fail "Prometheus is up but Tempo is not ready at $TEMPO"
+  curl -sf "$LOKI/ready" >/dev/null 2>&1 || fail "Prometheus is up but Loki is not ready at $LOKI"
   step "Observability: the $HOURS_SCHEME payment is one trace, counted with market=$MARKET, and its logs are in Loki"
   HP=$(curl -sf "$BFF/v1/payments/$HOURS_ID" -H "$PRIYA_H"); HCORR=$(echo "$HP" | field correlationId)
   [ -n "$HCORR" ] || fail "No correlationId on payment $HOURS_ID"
