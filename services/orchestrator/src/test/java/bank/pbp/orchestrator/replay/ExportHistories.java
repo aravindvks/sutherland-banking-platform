@@ -30,12 +30,23 @@ import java.util.stream.Collectors;
 public final class ExportHistories {
 
     static final int MAX_RUNNING = 12;
-    static final int MAX_CLOSED = 6;
+    static final int MAX_CLOSED = 25;
 
     private ExportHistories() {
     }
 
-    public static void main(String[] args) throws Exception {
+    public static void main(String[] args) {
+        // The gRPC client leaves threads behind that keep the JVM (and the Gradle task) running: exit explicitly.
+        try {
+            export(args);
+            System.exit(0);
+        } catch (Exception e) {
+            e.printStackTrace();
+            System.exit(1);
+        }
+    }
+
+    static void export(String[] args) throws Exception {
         String target = args.length > 0 ? args[0] : "localhost:7233";
         String namespace = args.length > 1 ? args[1] : "pbp-local";
         Path out = Path.of(args.length > 2 ? args[2] : "build/replay-histories");
