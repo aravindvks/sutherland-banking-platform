@@ -14,6 +14,10 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 MARKET=${PBP_MARKET:-}
 [ -n "$MARKET" ] && [ "$MARKET" != uk ] || { echo "Set PBP_MARKET to a market other than uk (us, jm, ae, co)"; exit 2; }
 
+# The modules this stack was built with: card, credit card and reconciliation checks run only when theirs is on.
+MODULES=${PBP_MODULES:-onboarding,payments,compliance}
+module_on() { case ",$MODULES," in *",$1,"*) return 0 ;; *) return 1 ;; esac; }
+
 DOMAIN=setup
 . "$HERE/smoke/lib.sh"
 DOMAIN=$MARKET
@@ -195,6 +199,76 @@ me=$(curl -sf "$BFF/v1/me" -H "$NEW_H")
 echo "$me" | grep -q '"identifier":{' && echo "$me" | grep -q "$ACC_NO" \
   && pass "Home screen data gives the same account: $(echo "$me" | grep -o '"identifier":{[^}]*}}')" \
   || fail "Expected /v1/me to carry the account in the market's format, got $(echo "$me" | head -c 600)"
+
+if module_on cards; then
+  step "Debit card: a tap in $CUR through the EHI responder"
+  auth=$(curl -sf -X POST "$EHI/ehi/v1/messages" -H 'Content-Type: application/json' \
+    -d "{\"messageId\":\"EHI-$(uuid)\",\"messageType\":\"AUTHORISATION\",\"cardToken\":\"$TOKEN\",\"amount\":\"3.50\",\"currency\":\"$CUR\",\"merchant\":{\"name\":\"Bean There Cafe\",\"mcc\":\"5814\",\"channel\":\"contactless\"}}")
+  echo "$auth" | grep -q '"decision":"APPROVE"' && pass "Approved in $CUR: $auth" || fail "Expected APPROVE, got $auth"
+
+  step "Debit card: the new customer's card is held, settled and declined like the UK's, in $CUR"
+  NEW_ACC=$(echo "$st" | field accountId)
+  NEW_CARD=$(curl -sf "$MAPPING/v1/customers/$NEW/graph" | { grep -o '"entityType":"CARD","externalId":"[^"]*"' || true; } | head -1 | sed 's/.*"externalId":"\([^"]*\)"/\1/')
+  [ -n "$NEW_CARD" ] || fail "Onboarding issued no card for customer $NEW"
+  curl -sf -X POST "$SIM/essence/v1/sim/inbound" -H 'Content-Type: application/json' \
+    -d "{\"creditAccountId\":\"$NEW_ACC\",\"amount\":\"100.00\",\"debtorName\":\"Arjun Mehta\",\"reference\":\"Welcome\"}" >/dev/null
+  for _ in $(seq 1 20); do bal=$(curl -sf "$SIM/essence/v1/accounts/$NEW_ACC/balance"); echo "$bal" | grep -q '"available":"100.00"' && break; sleep 1; done
+  echo "$bal" | grep -q '"available":"100.00"' || fail "Expected 100.00 in the new account, got $bal"
+  tap=$(curl -sf -X POST "$SIM/thredd/v1/sim/card-tap" -H 'Content-Type: application/json' \
+    -d "{\"token\":\"$NEW_CARD\",\"amount\":\"3.50\",\"merchant\":\"Bean There Cafe\"}")
+  echo "$tap" | grep -q '"decision":"APPROVE"' || fail "Expected APPROVE, got $tap"
+  held=$(curl -sf "$SIM/essence/v1/accounts/$NEW_ACC/balance")
+  echo "$held" | grep -q '"available":"96.50"' && echo "$held" | grep -q '"ledger":"100.00"' || fail "Expected a 3.50 hold, got $held"
+  curl -sf -X POST "$SIM/thredd/v1/sim/settle" -H 'Content-Type: application/json' \
+    -d "{\"token\":\"$NEW_CARD\",\"messageId\":\"$(echo "$tap" | field messageId)\",\"amount\":\"3.50\"}" >/dev/null
+  after=$(curl -sf "$SIM/essence/v1/accounts/$NEW_ACC/balance")
+  echo "$after" | grep -q '"ledger":"96.50"' || fail "Expected ledger 96.50 after settlement, got $after"
+  big=$(curl -sf -X POST "$SIM/thredd/v1/sim/card-tap" -H 'Content-Type: application/json' \
+    -d "{\"token\":\"$NEW_CARD\",\"amount\":\"200.00\",\"merchant\":\"Volt Electronics\"}")
+  echo "$big" | grep -q '"reason":"INSUFFICIENT_FUNDS"' && pass "Card $NEW_CARD: tap held, settled (ledger 96.50), and 200.00 declined INSUFFICIENT_FUNDS" \
+    || fail "Expected INSUFFICIENT_FUNDS, got $big"
+fi
+
+if module_on creditcards; then
+  step "Credit card: apply, accept, tap within the limit and repay, in $CUR"
+  cc() { curl -sf "$BFF/v1/credit-cards" -H "$PRIYA_H"; }
+  cc_wait() { local j; for _ in $(seq 1 30); do j=$(cc); echo "$j" | grep -qE "$1" && break; sleep 1; done; echo "$j"; }
+  accounts() { echo "$1" | sed -n 's/.*"accounts":\[\(.*\)/\1/p'; }
+  j=$(cc)
+  if ! accounts "$j" | grep -qE '"status":"(ACTIVE|ARREARS)"'; then
+    APP=$(curl -sf -X POST "$BFF/v1/credit-cards/applications" -H 'Content-Type: application/json' -H "$PRIYA_H" \
+      -d '{"name":"Priya Shah","annualIncome":"42000","employmentStatus":"EMPLOYED","monthlyHousing":"1100","monthlyCommitments":"150","requestedLimit":"1500","consentToSoftSearch":true}' | field applicationId)
+    [ -n "$APP" ] || fail "Credit card application was not accepted"
+    j=$(cc_wait "\"applicationId\":\"$APP\",\"status\":\"(OFFERED|DECLINED|REFERRED)\"")
+    echo "$j" | grep -q "\"applicationId\":\"$APP\",\"status\":\"OFFERED\"" || fail "Expected an offer: $(echo "$j" | head -c 400)"
+    curl -sf -X POST "$BFF/v1/credit-cards/applications/$APP/accept" -H 'Content-Type: application/json' -H "$PRIYA_H" -d '{"agreementVersion":"v1"}' >/dev/null
+    j=$(cc_wait '"accounts":\[\{"accountId":"thr_cca_')
+  fi
+  CC=$(accounts "$j" | field accountId); CC_TOKEN=$(accounts "$j" | field cardToken)
+  [ -n "$CC" ] && [ -n "$CC_TOKEN" ] || fail "No credit card account: $(echo "$j" | head -c 400)"
+  tap=$(curl -sf -X POST "$SIM/thredd/v1/sim/card-tap" -H 'Content-Type: application/json' \
+    -d "{\"token\":\"$CC_TOKEN\",\"amount\":\"40.00\",\"merchant\":\"Volt Electronics\",\"channel\":\"chip\"}")
+  echo "$tap" | grep -q '"decision":"APPROVE"' || fail "Expected APPROVE on the credit card, got $tap"
+  REP=$(curl -sf -X POST "$BFF/v1/credit-cards/$CC/repayments" -H 'Content-Type: application/json' -H "$PRIYA_H" \
+    -d '{"debitAccount":"ACC-5501","amount":"25.00"}' | field repaymentId)
+  j=$(cc_wait "\"repaymentId\":\"$REP\",\"amount\":\"25.00\",\"status\":\"(COMPLETED|FAILED|REFUNDED)\"")
+  echo "$j" | grep -q "\"repaymentId\":\"$REP\",\"amount\":\"25.00\",\"status\":\"COMPLETED\"" \
+    && pass "Credit account $CC: 40.00 tap approved on the limit, 25.00 repayment COMPLETED" \
+    || fail "Expected the repayment COMPLETED: $(echo "$j" | head -c 500)"
+fi
+
+if module_on recon; then
+  step "Reconciliation: today's $MARKET payments$(module_on cards && echo " and card settlements") all match Essence"
+  rec=$(curl -s -w '\n%{http_code}' -X POST "$BFF/v1/staff/recon/runs" -H "$STAFF_H")
+  code=$(echo "$rec" | tail -1); rec=$(echo "$rec" | sed '$d')
+  [ "$code" = 200 ] || fail "Reconciliation run returned HTTP $code: $rec"
+  echo "$rec" | grep -q '"source":"PAYMENTS","matched":[1-9][0-9]*,"exceptions":0' \
+    || fail "Payments did not reconcile cleanly: $rec"
+  if module_on cards; then
+    echo "$rec" | grep -q '"source":"CARDS","matched":[1-9][0-9]*,"exceptions":0' || fail "Card settlements did not reconcile cleanly: $rec"
+  fi
+  pass "Reconciled: $(echo "$rec" | grep -o '"source":"[A-Z]*","matched":[0-9]*,"exceptions":[0-9]*' | tr '\n' ' ')"
+fi
 
 echo
 echo "All checks passed ($MARKET market)."

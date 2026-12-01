@@ -60,6 +60,11 @@ public class CreditCardActivitiesImpl implements CreditCardActivities {
     private final String lateFee;
     private final String dailyLimit;
     private final String currency;
+    /** The currency's symbol in the market's language ("£" in the UK), for the offer's headline terms. */
+    private final String currencySymbol;
+    /** Outside the UK, this bank's accounts are named in the market's format (the pack's own-account identifier). */
+    private final MarketPack market;
+    private final String bankCode;
     private final Duration coolingOff;
 
     public CreditCardActivitiesImpl(JdbcClient jdbc, TransactionTemplate tx, EventPublisher events,
@@ -72,7 +77,8 @@ public class CreditCardActivitiesImpl implements CreditCardActivities {
                                     @Value("${pbp.credit.repayment-account.account-number}") String repaymentAccountNumber,
                                     @Value("${pbp.credit.late-fee}") String lateFee,
                                     @Value("${pbp.credit.cooling-off}") String coolingOff,
-                                    MarketPack market) {
+                                    MarketPack market,
+                                    @Value("${pbp.bank.code:${pbp.bank.sort-code}}") String bankCode) {
         this.jdbc = jdbc;
         this.tx = tx;
         this.events = events;
@@ -88,6 +94,9 @@ public class CreditCardActivitiesImpl implements CreditCardActivities {
         // the UK pack reads pbp.credit.daily-limit as before.
         this.dailyLimit = market.limits().dailyCardSpend().toPlainString();
         this.currency = market.currency().getCurrencyCode();
+        this.currencySymbol = market.currency().getSymbol(market.locale());
+        this.market = market;
+        this.bankCode = bankCode;
         this.coolingOff = Duration.parse(coolingOff);
     }
 
@@ -220,7 +229,7 @@ public class CreditCardActivitiesImpl implements CreditCardActivities {
             data.put("creditLimit", creditLimit);
             data.put("purchaseApr", purchaseApr);
             data.put("representativeApr", purchaseApr);
-            data.put("minimumPayment", "The greater of £5 or 1% of the balance plus interest and fees");
+            data.put("minimumPayment", "The greater of " + currencySymbol + "5 or 1% of the balance plus interest and fees");
             data.put("lateFee", lateFee);
             data.put("withdrawalDays", coolingOff.toDays());
             publish(a, "creditcard.offered", data);
@@ -336,8 +345,7 @@ public class CreditCardActivitiesImpl implements CreditCardActivities {
         return withCorrelation(r.correlationId(), () -> {
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("debitAccount", r.debitAccount());
-            body.put("creditor", Map.of("name", repaymentName, "sortCode", repaymentSortCode,
-                    "accountNumber", repaymentAccountNumber));
+            body.put("creditor", ownCreditor(repaymentName, repaymentSortCode, repaymentAccountNumber));
             body.put("amount", Map.of("value", r.amount(), "currency", currency));
             body.put("reference", "Credit card " + r.accountId());
             body.put("idempotencyKey", r.repaymentId());
@@ -368,6 +376,24 @@ public class CreditCardActivitiesImpl implements CreditCardActivities {
         });
     }
 
+    /**
+     * The creditor for a transfer to one of this bank's own accounts. In the UK the name, sort code and number,
+     * exactly as before; elsewhere the name and the account in the market's format, as same-bank payments send it.
+     */
+    private Map<String, Object> ownCreditor(String name, String sortCode, String accountNumber) {
+        if ("uk".equals(market.code())) {
+            return Map.of("name", name, "sortCode", sortCode, "accountNumber", accountNumber);
+        }
+        Map<String, Object> creditor = new LinkedHashMap<>();
+        creditor.put("name", name);
+        creditor.put("account", market.accountIdentifiers().ownAccount(bankCode, accountNumber)
+                .orElseThrow(() -> ApplicationFailure.newNonRetryableFailure(
+                        "The " + market.code() + " pack does not say how this bank's accounts are written",
+                        "CARD-MARKET-001"))
+                .toJson());
+        return creditor;
+    }
+
     /** Best effort: stores a vendor reference on the repayment row; logs instead of failing. */
     private void recordRef(String column, String ref, String repaymentId) {
         String sql = "thredd_ref".equals(column)
@@ -395,9 +421,8 @@ public class CreditCardActivitiesImpl implements CreditCardActivities {
             }
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("debitAccount", "ACC-CARDS");
-            body.put("creditor", Map.of("name", meta.path("name").asText("Customer"),
-                    "sortCode", meta.path("sortCode").asText(repaymentSortCode),
-                    "accountNumber", meta.path("accountNumber").asText("")));
+            body.put("creditor", ownCreditor(meta.path("name").asText("Customer"),
+                    meta.path("sortCode").asText(repaymentSortCode), meta.path("accountNumber").asText("")));
             body.put("amount", Map.of("value", r.amount(), "currency", currency));
             body.put("reference", "Refund " + r.repaymentId());
             body.put("idempotencyKey", r.repaymentId() + ":refund");
