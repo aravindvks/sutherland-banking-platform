@@ -244,12 +244,21 @@ Steps 7 and 8 (full smoke tests, then dropping the old columns) are still to com
   used, as today.
 - **Payment notes:** workflow notes use the scheme's name and the market's currency symbol.
 
+**Built for every market:**
+
+- **Same-bank transfers:** the payee is given in the market's own account format. The router sees this bank's code
+  in it; the core finds the account by the account number inside it (the pack's `localAccountNumber`: the account
+  number, or the IBAN's domestic part in the UAE).
+- **Saved payees:** the market's account details, unique per customer on a key built from them (BFF migration V6).
+- **Inbound credits:** arrive by the market's scheme (RTP, ACH, Aani, Bre-B, …), with the payer's account in the
+  market's format kept on the payment.
+
 **Still UK-only (other markets refuse these clearly or do not offer them yet):**
 
-- same-bank transfers (the simulator's accounts have UK sort codes);
-- saved payees and the name check;
-- inbound credits and Direct Debits in the simulator;
-- onboarding fields.
+- **Name check:** none of the four markets has one yet, so saving a payee skips it and the name-check endpoint
+  answers 422.
+- **Direct Debits.**
+- **Onboarding fields.**
 
 **CI test bank per market:** the `e2e-market` job builds each of `us`, `jm`, `ae` and `co` with its own pack, with
 core modules only, and starts the stack on the simulators. `scripts/smoke-market.sh` then checks, through the BFF:
@@ -257,7 +266,13 @@ core modules only, and starts the stack on the simulators. `scripts/smoke-market
 - the BFF describes that market (code and currency) and lists no name check;
 - the market's account check refuses a bad account;
 - each of the market's schemes reaches a final status, with the name check skipped. A scheme with opening hours
-  may finish as QUEUED, depending on the time of the run.
+  may finish as QUEUED, depending on the time of the run;
+- a same-bank payment by the market's account details completes, and the payee's balance moves;
+- a payee saves by those details, and saving it again keeps one payee;
+- an inbound credit arrives by the market's default scheme, with the payer's account on record.
+
+The stack must run with the bank code the script expects: US `026009593`, Jamaica `77`, UAE `033`, Colombia
+`1001`.
 
 To run it locally:
 

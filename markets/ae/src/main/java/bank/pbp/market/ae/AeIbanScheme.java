@@ -52,6 +52,13 @@ public final class AeIbanScheme implements AccountIdentifierScheme {
         return FIELDS;
     }
 
+    /** The 16-digit account number inside the IBAN, after "AE", the check digits and the bank code. */
+    @Override
+    public String localAccountNumber(AccountIdentifier id) {
+        String iban = id.field(IBAN);
+        return iban != null && iban.length() == 23 ? iban.substring(7) : null;
+    }
+
     @Override
     public Map<String, String> problems(AccountIdentifier id) {
         Map<String, String> problems = new LinkedHashMap<>();

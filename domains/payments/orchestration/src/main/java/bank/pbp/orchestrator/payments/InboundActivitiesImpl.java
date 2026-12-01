@@ -59,9 +59,16 @@ public class InboundActivitiesImpl implements InboundPaymentWorkflow.InboundActi
     @Override
     public void record(InboundCredit c, String customerId) {
         withCorrelation(c.correlationId(), () -> tx.execute(s -> {
-            Map<String, String> creditor = Map.of("account", c.creditAccount(), "debtorName", c.debtorName(),
-                    "debtorSortCode", c.debtorSortCode(), "reference", c.reference(),
-                    "scheme", c.scheme() == null || c.scheme().isBlank() ? "FPS" : c.scheme());
+            Map<String, Object> creditor = new LinkedHashMap<>();
+            creditor.put("account", c.creditAccount());
+            creditor.put("debtorName", c.debtorName());
+            creditor.put("debtorSortCode", c.debtorSortCode());
+            creditor.put("reference", c.reference());
+            creditor.put("scheme", c.scheme() == null || c.scheme().isBlank() ? "FPS" : c.scheme());
+            if (c.debtorAccount() != null) {
+                // Outside the UK: the payer's account in the market's shape.
+                creditor.put("debtorAccount", c.debtorAccount());
+            }
             int inserted = jdbc.sql("""
                             INSERT INTO payment (payment_id, correlation_id, customer_id, debit_account, creditor,
                                                  amount, currency, payment_type, status, finastra_ref,
@@ -72,7 +79,8 @@ public class InboundActivitiesImpl implements InboundPaymentWorkflow.InboundActi
                     .param("id", UUID.fromString(c.paymentId()))
                     .param("correlationId", c.correlationId())
                     .param("customerId", UUID.fromString(customerId))
-                    .param("debit", c.debtorSortCode() + " " + c.debtorName())
+                    .param("debit", c.debtorSortCode() == null || c.debtorSortCode().isBlank() ? c.debtorName()
+                            : c.debtorSortCode() + " " + c.debtorName())
                     .param("creditor", json(creditor))
                     .param("amount", new BigDecimal(c.amount()))
                     .param("currency", c.currency())

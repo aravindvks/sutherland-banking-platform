@@ -34,20 +34,27 @@ public class PayeeController {
     private final JdbcClient jdbc;
     private final Caller caller;
     private final com.fasterxml.jackson.databind.ObjectMapper mapper;
+    private final bank.pbp.common.market.MarketPack market;
 
     public PayeeController(RestClient.Builder builder, JdbcClient jdbc, Caller caller,
                            @Value("${pbp.services.essence-adapter-url}") String essenceUrl,
-                           com.fasterxml.jackson.databind.ObjectMapper mapper) {
+                           com.fasterxml.jackson.databind.ObjectMapper mapper,
+                           bank.pbp.common.market.MarketPack market) {
         this.essence = builder.clone().baseUrl(essenceUrl).build();
         this.jdbc = jdbc;
         this.caller = caller;
         this.mapper = mapper;
+        this.market = market;
     }
 
     /** Checks a name against an account without saving it. */
     @PostMapping("/confirm")
     public JsonNode confirm(@Valid @RequestBody PayeeDetails body, HttpServletRequest request) {
         caller.customerId(request);
+        if (market.nameCheck().isEmpty()) {
+            throw new bank.pbp.common.error.PbpException("GEN-VALID-001", 422, "Not supported",
+                    "There is no payee name check in this market");
+        }
         return check(body);
     }
 
@@ -63,10 +70,16 @@ public class PayeeController {
                 .param("c", customerId).query().listOfRows();
     }
 
-    /** Saves a payee after checking the name; a payee saved again is checked again. */
+    /**
+     * Saves a payee after checking the name where the market has a name check; a payee saved again is checked again.
+     * UK payees are keyed by sort code and account number, as before; other markets' by their account identifier.
+     */
     @PostMapping
     public Map<String, Object> save(@Valid @RequestBody PayeeDetails body, HttpServletRequest request) {
         UUID customerId = caller.customerId(request);
+        if (body.effectiveSortCode() == null || body.effectiveAccountNumber() == null) {
+            return saveByAccount(customerId, body);
+        }
         JsonNode cop = check(body);
         String result = cop.path("result").asText("UNAVAILABLE");
         String id = jdbc.sql("""
@@ -96,6 +109,43 @@ public class PayeeController {
         out.put("copResult", result);
         out.put("matchedName", cop.path("matchedName").asText(null));
         return out;
+    }
+
+    /** A payee outside the UK: no sort code; unique per customer on the account identifier. */
+    private Map<String, Object> saveByAccount(UUID customerId, PayeeDetails body) {
+        if (market.nameCheck().isPresent()) {
+            // No market with a name check has non-UK accounts yet; its lookup comes with that market's name check.
+            throw new bank.pbp.common.error.PbpException("GEN-VALID-001", 422, "Not supported",
+                    "The payee name check for this market's accounts is not built yet");
+        }
+        String id = jdbc.sql("""
+                        INSERT INTO payee (payee_id, customer_id, name, reference, account_identifier, account_key)
+                        VALUES (:id, :c, :name, :ref, CAST(:account AS jsonb), :key)
+                        ON CONFLICT (customer_id, account_key) WHERE sort_code IS NULL
+                        DO UPDATE SET name = EXCLUDED.name, reference = EXCLUDED.reference,
+                                      account_identifier = EXCLUDED.account_identifier
+                        RETURNING payee_id::text""")
+                .param("id", Ids.uuidV7())
+                .param("c", customerId)
+                .param("name", body.name())
+                .param("ref", body.reference())
+                .param("account", accountJson(body))
+                .param("key", accountKey(body.identifier()))
+                .query(String.class).single();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("payeeId", id);
+        out.put("name", body.name());
+        out.put("account", body.identifier().toJson());
+        out.put("reference", body.reference());
+        out.put("copResult", null);
+        return out;
+    }
+
+    /** The scheme and fields in a fixed order, e.g. "IBAN|iban=AE07...": two saves of one account give one key. */
+    static String accountKey(bank.pbp.common.market.AccountIdentifier id) {
+        StringBuilder key = new StringBuilder(id.scheme());
+        new java.util.TreeMap<>(id.fields()).forEach((k, v) -> key.append('|').append(k).append('=').append(v));
+        return key.toString();
     }
 
     /** The payee's account as the market's identifier, stored beside the sort code and number (Stage 1 step 4). */

@@ -256,7 +256,9 @@ public class EssenceSimulator {
         }
         Optional<Account> credit = findByNumber(req.creditSortCode(), req.creditAccountNumber());
         if (credit.isEmpty()) {
-            return error(HttpStatus.NOT_FOUND, "ACCOUNT_NOT_FOUND", "No credit account for the sort code and account number");
+            return error(HttpStatus.NOT_FOUND, "ACCOUNT_NOT_FOUND", req.creditSortCode() == null
+                    ? "No credit account with that account number"
+                    : "No credit account for the sort code and account number");
         }
         BigDecimal amount = new BigDecimal(req.amount());
         if (available(debit).compareTo(amount) < 0) {
@@ -332,6 +334,17 @@ public class EssenceSimulator {
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(body);
     }
 
+    /**
+     * The scheme an inbound credit arrived by. In the UK, as before: Bacs when asked for, otherwise Faster Payments.
+     * Elsewhere the requested scheme if the market has it, otherwise its default (RTP, ACH, Aani, Bre-B and so on).
+     */
+    String inboundScheme(Object requested) {
+        if ("uk".equals(market.code())) {
+            return "BACS".equals(requested) ? "BACS" : "FPS";
+        }
+        return outboundScheme(requested);
+    }
+
     /** The requested scheme if the market has it (not same-bank); otherwise the market's default (FPS in the UK). */
     String outboundScheme(Object requested) {
         String code = requested == null ? null : String.valueOf(requested);
@@ -366,18 +379,24 @@ public class EssenceSimulator {
         }
         BigDecimal amount = new BigDecimal(String.valueOf(req.getOrDefault("amount", "20.00")));
         a.ledger = a.ledger.add(amount);
-        String inRef = ("BACS".equals(req.get("scheme")) ? "BACS-IN-" : "FIN-IN-") + shortId();
+        String scheme = inboundScheme(req.get("scheme"));
+        String inRef = ("BACS".equals(scheme) ? "BACS-IN-" : "FIN-IN-") + shortId();
         post(a.id, amount, inRef, "PAYMENT_IN");
         Map<String, Object> e = new LinkedHashMap<>();
         e.put("eventId", "EVT-" + shortId());
         e.put("type", "credit.received");
         e.put("finastraRef", inRef);
-        e.put("scheme", "BACS".equals(req.get("scheme")) ? "BACS" : "FPS");
+        e.put("scheme", scheme);
         e.put("creditAccountId", a.id);
         e.put("amount", amount.toPlainString());
         e.put("currency", currency);
         e.put("debtorName", String.valueOf(req.getOrDefault("debtorName", "J Smith")));
-        e.put("debtorSortCode", String.valueOf(req.getOrDefault("debtorSortCode", "040004")));
+        if ("uk".equals(market.code())) {
+            e.put("debtorSortCode", String.valueOf(req.getOrDefault("debtorSortCode", "040004")));
+        } else if (req.get("debtorAccount") instanceof Map<?, ?> debtorAccount) {
+            // Outside the UK the payer's account comes in the market's own shape ({scheme, fields}), when given.
+            e.put("debtorAccount", debtorAccount);
+        }
         e.put("reference", String.valueOf(req.getOrDefault("reference", "Payment")));
         webhooks.send(webhookUrl, e, 200);
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(e);
@@ -686,6 +705,14 @@ public class EssenceSimulator {
     // ---------- helpers ----------
 
     private Optional<Account> findByNumber(String sortCode, String number) {
+        if (sortCode == null && number != null) {
+            // Outside the UK there is no sort code: the adapter sends the account number from the market's identifier
+            // (a routing number, branch or IBAN around it). Leading zeros differ by market, so compare without them.
+            String wanted = number.replaceFirst("^0+(?=.)", "");
+            return accounts.values().stream()
+                    .filter(a -> a.accountNumber.replaceFirst("^0+(?=.)", "").equals(wanted))
+                    .findFirst();
+        }
         return accounts.values().stream()
                 .filter(a -> BANK_SORT_CODE.equals(sortCode) && a.accountNumber.equals(number))
                 .findFirst();

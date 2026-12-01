@@ -41,4 +41,10 @@ class UsAbaSchemeTest {
                 Map.of("sortCode", "040004", "accountNumber", "12345678"))))
                 .containsOnlyKeys("scheme");
     }
+
+    @Test
+    void localAccountNumberIsTheAccountNumber() {
+        assertThat(scheme.localAccountNumber(UsAbaScheme.of("011000015", "000123456789", "CHECKING")))
+                .isEqualTo("000123456789");
+    }
 }

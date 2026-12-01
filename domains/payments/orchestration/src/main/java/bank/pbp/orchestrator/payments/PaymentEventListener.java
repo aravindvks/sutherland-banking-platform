@@ -76,7 +76,8 @@ public class PaymentEventListener {
                 e.correlationId() != null ? e.correlationId() : Ids.newCorrelationId(JourneyType.PAY),
                 str(d.get("creditAccount")), str(amount.get("value")), str(amount.get("currency")),
                 str(d.get("debtorName")), str(d.get("debtorSortCode")), str(d.get("reference")),
-                str(d.get("scheme")), Instant.now().truncatedTo(ChronoUnit.MICROS).toString());
+                str(d.get("scheme")), Instant.now().truncatedTo(ChronoUnit.MICROS).toString(),
+                d.get("debtorAccount") instanceof Map<?, ?> m ? (Map<String, Object>) m : null);
         InboundPaymentWorkflow wf = temporal.newWorkflowStub(InboundPaymentWorkflow.class, WorkflowOptions.newBuilder()
                 .setTaskQueue(TaskQueues.PAYMENTS)
                 .setWorkflowId("inbound-" + credit.finastraRef())

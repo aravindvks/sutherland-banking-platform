@@ -3,9 +3,10 @@
 # Needs the stack built and started with the same market:
 #   PBP_MARKET=us ./gradlew bootJar && PBP_MARKET=us PBP_BANK_CODE=026009593 docker compose ... up -d
 #   PBP_MARKET=us scripts/smoke-market.sh
-# Checks that the BFF describes the market, that the market's account check refuses a bad account, and that each
-# of the market's payment schemes goes from the BFF through Kafka, Temporal, the Essence adapter and the simulator
-# to a final status, with no payee name check. UK banks keep using scripts/smoke.sh.
+# Checks that the BFF describes the market, that the market's account check refuses a bad account, that each of the
+# market's payment schemes goes from the BFF through Kafka, Temporal, the Essence adapter and the simulator to a final
+# status with no payee name check, that a same-bank payment by the market's account details moves the money, that a
+# payee saves by those details, and that an inbound credit arrives by the market's scheme. UK banks use scripts/smoke.sh.
 set -Eeuo pipefail
 trap 'rc=$?; printf "  \033[31mFAIL\033[0m line %s exited %s: %s\n" "$LINENO" "$rc" "$BASH_COMMAND" >&2' ERR
 
@@ -25,24 +26,34 @@ case "$MARKET" in
     CUR=USD
     GOOD='{"scheme":"US_ABA","fields":{"routingNumber":"021000021","accountNumber":"000123456789","accountType":"CHECKING"}}'
     BAD='{"scheme":"US_ABA","fields":{"routingNumber":"021000022","accountNumber":"000123456789","accountType":"CHECKING"}}'
-    TRIES="RTP:-:COMPLETED ACH:ACH:COMPLETED WIRE:WIRE:COMPLETED|QUEUED" ;;
+    TRIES="RTP:-:COMPLETED ACH:ACH:COMPLETED WIRE:WIRE:COMPLETED|QUEUED"
+    OWN_BANK=026009593; INBOUND=RTP
+    RAVI='{"scheme":"US_ABA","fields":{"routingNumber":"026009593","accountNumber":"41550198","accountType":"CHECKING"}}' ;;
   jm)
     CUR=JMD
     GOOD='{"scheme":"JM_ACCOUNT","fields":{"bankCode":"12","branchCode":"10101","accountNumber":"123456789"}}'
     BAD='{"scheme":"JM_ACCOUNT","fields":{"bankCode":"12","branchCode":"10101","accountNumber":"12"}}'
-    TRIES="ACH:-:COMPLETED RTGS:RTGS:COMPLETED|QUEUED" ;;
+    TRIES="ACH:-:COMPLETED RTGS:RTGS:COMPLETED|QUEUED"
+    OWN_BANK=77; INBOUND=ACH
+    RAVI='{"scheme":"JM_ACCOUNT","fields":{"bankCode":"77","branchCode":"1","accountNumber":"41550198"}}' ;;
   ae)
     CUR=AED
     GOOD='{"scheme":"IBAN","fields":{"iban":"AE420260001015333439101"}}'
     BAD='{"scheme":"IBAN","fields":{"iban":"AE430260001015333439101"}}'
-    TRIES="AANI:-:COMPLETED UAEFTS:UAEFTS:COMPLETED|QUEUED" ;;
+    TRIES="AANI:-:COMPLETED UAEFTS:UAEFTS:COMPLETED|QUEUED"
+    OWN_BANK=033; INBOUND=AANI
+    RAVI='{"scheme":"IBAN","fields":{"iban":"AE110330000000041550198"}}' ;;
   co)
     CUR=COP
     GOOD='{"scheme":"CO_ACCOUNT","fields":{"bankCode":"1007","accountNumber":"123456789","accountType":"SAVINGS"}}'
     BAD='{"scheme":"CO_ACCOUNT","fields":{"bankCode":"1007","accountNumber":"123456789","accountType":"AHORROS"}}'
-    TRIES="BREB:-:COMPLETED ACH:ACH:COMPLETED CUD:CUD:COMPLETED|QUEUED" ;;
+    TRIES="BREB:-:COMPLETED ACH:ACH:COMPLETED CUD:CUD:COMPLETED|QUEUED"
+    OWN_BANK=1001; INBOUND=BREB
+    RAVI='{"scheme":"CO_ACCOUNT","fields":{"bankCode":"1001","accountNumber":"41550198","accountType":"SAVINGS"}}' ;;
   *) echo "No smoke test for market '$MARKET'"; exit 2 ;;
 esac
+# Ravi's account details above use this bank's code; the stack must run with the same one.
+[ "${PBP_BANK_CODE:-}" = "$OWN_BANK" ] || { echo "Run the $MARKET stack with PBP_BANK_CODE=$OWN_BANK (got '${PBP_BANK_CODE:-}')"; exit 2; }
 
 # Priya's login and money first: every BFF call, /v1/market included, needs a signed-in customer.
 fx_priya
@@ -76,6 +87,48 @@ for t in $TRIES; do
   echo "$p" | grep -q 'No payee name check in this market' || fail "The payment history does not show the name check skipped"
   pass "$want payment $id is $st (scheme $type, name check skipped)"
 done
+
+step "Same-bank payment: Priya pays Ravi by his $MARKET account details (no sort code)"
+before=$(curl -sf "$SIM/essence/v1/accounts/ACC-5510/balance" | field available)
+id=$(pay "{\"debtorAccount\":\"ACC-5501\",\"creditor\":{\"name\":\"Ravi Kumar\",\"account\":$RAVI},\"amount\":{\"value\":\"10.00\",\"currency\":\"$CUR\"},\"remittanceInfo\":\"Same bank\"}")
+[ -n "$id" ] || fail "The BFF did not accept the same-bank payment"
+p=$(wait_payment "$id" "COMPLETED|REJECTED|FAILED" 40)
+[ "$(pstatus "$id")" = COMPLETED ] && [ "$(echo "$p" | field paymentType)" = INTERNAL ] \
+  || fail "Expected an INTERNAL payment COMPLETED, got: $(echo "$p" | head -c 900)"
+after=$(curl -sf "$SIM/essence/v1/accounts/ACC-5510/balance" | field available)
+expected=$(awk "BEGIN { printf \"%.2f\", $before + 10 }")
+[ "$after" = "$expected" ] && pass "INTERNAL payment $id COMPLETED; Ravi's balance $before → $after" \
+  || fail "Ravi's balance is $after, expected $expected"
+
+step "Saved payee by the market's account details, saved twice as one payee"
+payee() { curl -sf -X POST "$BFF/v1/payees" -H 'Content-Type: application/json' -H "$PRIYA_H" \
+  -d "{\"name\":\"$1\",\"reference\":\"Rent\",\"account\":$GOOD}"; }
+P1=$(payee "Pat Lee" | field payeeId); P2=$(payee "Pat Lee (landlord)" | field payeeId)
+[ -n "$P1" ] && [ "$P1" = "$P2" ] && pass "Payee $P1 saved, and saved again under a new name as the same payee" \
+  || fail "Expected one payee, got $P1 and $P2"
+list=$(curl -sf "$BFF/v1/payees" -H "$PRIYA_H")
+echo "$list" | grep -q "\"payeeId\":\"$P1\"" && echo "$list" | grep -q 'Pat Lee (landlord)' \
+  && pass "Payee list shows it with the new name" || fail "Payee $P1 not in the list: $(echo "$list" | head -c 600)"
+code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BFF/v1/payees/confirm" -H 'Content-Type: application/json' \
+  -H "$PRIYA_H" -d "{\"name\":\"Pat Lee\",\"account\":$GOOD}")
+[ "$code" = 422 ] && pass "Name check refused with 422: there is none in this market" || fail "Expected 422 from the name check, got $code"
+
+step "Inbound credit: money arrives by $INBOUND from an account in the market's format"
+r=$(curl -sf -X POST "$SIM/essence/v1/sim/inbound" -H 'Content-Type: application/json' \
+  -d "{\"creditAccountId\":\"ACC-5501\",\"amount\":\"7.00\",\"debtorName\":\"Pat Lee\",\"reference\":\"Refund\",\"debtorAccount\":$GOOD}")
+REF=$(echo "$r" | field finastraRef)
+[ "$(echo "$r" | field scheme)" = "$INBOUND" ] || fail "Expected the simulator to report $INBOUND, got $r"
+IN=""
+for _ in $(seq 1 30); do
+  list=$(curl -sf "$BFF/v1/payments" -H "$PRIYA_H")
+  echo "$list" | grep -q "\"paymentType\":\"INBOUND\",\"status\":\"COMPLETED\",\"finastraRef\":\"$REF\"" && { IN=$(row_id "$list" "$REF"); break; }
+  sleep 1
+done
+[ -n "$IN" ] || fail "Inbound credit $REF not COMPLETED: $(echo "$list" | head -c 600)"
+p=$(curl -sf "$BFF/v1/payments/$IN" -H "$PRIYA_H")
+echo "$p" | grep -q "$INBOUND" && echo "$p" | grep -q 'debtorAccount' \
+  && pass "Inbound payment $IN COMPLETED by $INBOUND, with the payer's account on record" \
+  || fail "Expected scheme $INBOUND and the payer's account, got: $(echo "$p" | head -c 900)"
 
 echo
 echo "All checks passed ($MARKET market)."

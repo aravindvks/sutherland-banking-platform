@@ -32,4 +32,10 @@ class AeIbanSchemeTest {
         assertThat(AeIbanScheme.bankCode("AE070331234567890123456")).isEqualTo("033");
         assertThat(AeIbanScheme.bankCode("AE07")).isNull();
     }
+
+    @Test
+    void localAccountNumberIsTheIbansLastSixteenDigits() {
+        assertThat(scheme.localAccountNumber(AeIbanScheme.of("AE070331234567890123456"))).isEqualTo("1234567890123456");
+        assertThat(scheme.localAccountNumber(AeIbanScheme.of("AE07"))).isNull();
+    }
 }
