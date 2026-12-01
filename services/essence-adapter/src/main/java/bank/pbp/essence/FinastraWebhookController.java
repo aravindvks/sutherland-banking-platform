@@ -82,6 +82,10 @@ public class FinastraWebhookController {
                 data.put("amount", Map.of("value", n.path("amount").asText(), "currency", n.path("currency").asText(currency)));
                 data.put("debtorName", n.path("debtorName").asText());
                 data.put("debtorSortCode", n.path("debtorSortCode").asText());
+                if (n.path("debtorAccount").isObject()) {
+                    // Outside the UK: the payer's account as the market writes it ({scheme, fields}).
+                    data.put("debtorAccount", mapper.convertValue(n.path("debtorAccount"), Map.class));
+                }
                 data.put("reference", n.path("reference").asText());
                 events.publish(Topics.PAYMENT_EVENTS,
                         EventEnvelope.of("credit.received", "essence-adapter", correlationId, null, null, data));

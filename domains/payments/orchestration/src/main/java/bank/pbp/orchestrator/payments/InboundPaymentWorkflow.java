@@ -20,9 +20,16 @@ public interface InboundPaymentWorkflow {
     @WorkflowMethod
     String receive(InboundCredit credit);
 
+    /**
+     * @param debtorSortCode the payer's sort code in the UK; empty elsewhere
+     * @param debtorAccount  the payer's account as the market writes it ({scheme, fields}) outside the UK; null in the
+     *                       UK and for credits received before this field existed (it is last, so their histories
+     *                       replay unchanged)
+     */
     record InboundCredit(String paymentId, String finastraRef, String correlationId, String creditAccount,
                          String amount, String currency, String debtorName, String debtorSortCode,
-                         String reference, String scheme, String receivedAt) {
+                         String reference, String scheme, String receivedAt,
+                         java.util.Map<String, Object> debtorAccount) {
     }
 
     record Owner(String customerId, String customerStatus) {

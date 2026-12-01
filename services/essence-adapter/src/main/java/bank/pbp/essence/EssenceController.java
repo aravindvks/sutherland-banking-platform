@@ -95,12 +95,23 @@ public class EssenceController {
     @PostMapping("/transfers")
     public Map<String, String> transfer(@Valid @RequestBody TransferRequest req,
                                         @RequestHeader(value = SCENARIO, required = false) String scenario) {
-        if (req.creditor().sortCode() == null || req.creditor().accountNumber() == null) {
-            throw new PbpException("GEN-VALID-001", 422, "Not supported",
-                    "Same-bank transfers need the sort code and account number; other markets' accounts are not built yet");
+        // In the UK the core finds the payee by sort code and account number, as before. Elsewhere the payee comes as
+        // the market's account identifier and the core finds it by the account number inside it (no sort code).
+        String creditorAccountNumber = req.creditor().accountNumber();
+        if (req.creditor().sortCode() == null || creditorAccountNumber == null) {
+            Map<String, Object> account = checkedAccount(req.creditor());
+            if (account == null) {
+                throw new PbpException("GEN-VALID-001", 400, "Invalid request",
+                        "creditor needs a sortCode and accountNumber, or an account");
+            }
+            creditorAccountNumber = market.accountIdentifiers().localAccountNumber(AccountIdentifier.fromJson(account));
+            if (creditorAccountNumber == null) {
+                throw new PbpException("GEN-VALID-001", 400, "Invalid request", "creditor.account has no account number");
+            }
         }
+        String localNumber = creditorAccountNumber;
         String postingRef = timed("transfers.create", () -> essence.transfer(new TransferInstruction(
-                req.debitAccount(), req.creditor().sortCode(), req.creditor().accountNumber(), req.amount().value(),
+                req.debitAccount(), req.creditor().sortCode(), localNumber, req.amount().value(),
                 req.amount().currency(), req.reference(), req.idempotencyKey()), scenario));
         return Map.of("postingRef", postingRef, "status", "POSTED");
     }

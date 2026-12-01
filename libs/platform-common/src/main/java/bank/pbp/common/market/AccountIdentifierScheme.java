@@ -24,6 +24,15 @@ public interface AccountIdentifierScheme {
     }
 
     /**
+     * The account number at the bank that holds the account, without the bank's own code: what the core looks an
+     * account up by for a same-bank transfer. The {@code accountNumber} field in most markets; an IBAN's domestic part
+     * in the UAE.
+     */
+    default String localAccountNumber(AccountIdentifier id) {
+        return id.field("accountNumber");
+    }
+
+    /**
      * One field of an account identifier.
      *
      * @param name    key in {@link AccountIdentifier#fields()}
