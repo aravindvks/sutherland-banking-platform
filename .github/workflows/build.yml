@@ -201,6 +201,10 @@ jobs:
             ./scripts/smoke.sh "$d" 2>&1 | tee -a smoke.log
           done
 
+      # No card number in any log (cards are tokens and last 4 only).
+      - name: Logs hold no card numbers
+        run: scripts/check-logs.sh
+
       - name: Observability stack status
         if: always()
         run: |

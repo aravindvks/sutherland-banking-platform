@@ -79,9 +79,11 @@ public class OnboardingController {
         // Identity numbers leave this method encrypted: the command goes through the outbox, Kafka and Temporal history,
         // and only the Atfinity adapter decrypts. Without a key, sign-up with identity is refused, never sent in clear.
         boolean hasIdentity = request.identity() != null && !request.identity().isEmpty();
-        bank.pbp.common.crypto.FieldCipher cipher = hasIdentity ? fieldEncryption.cipher().orElseThrow(() ->
-                new bank.pbp.common.error.PbpException("GEN-UNAVAIL-001", 503, "Service unavailable",
-                        "Sign-up with identity fields needs field encryption (PBP_FIELD_ENCRYPTION_KEYS)")) : null;
+        bank.pbp.common.crypto.FieldCipher cipher = hasIdentity ? fieldEncryption.cipher().orElseThrow(() -> {
+            bank.pbp.common.crypto.FieldEncryption.failure("key_missing");
+            return new bank.pbp.common.error.PbpException("GEN-UNAVAIL-001", 503, "Service unavailable",
+                    "Sign-up with identity fields needs field encryption (PBP_FIELD_ENCRYPTION_KEYS)");
+        }) : null;
         Map<String, String> encrypted = hasIdentity ? cipher.encryptValues(request.identity()) : null;
         // The idempotency store keeps a hash of the request: identity goes in as keyed fingerprints, so the hash of a
         // 9-digit number cannot be reversed by trying them all. UK requests (no identity) hash exactly as before.

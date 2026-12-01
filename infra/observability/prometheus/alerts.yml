@@ -108,8 +108,49 @@ groups:
           summary: "{{ $value }} Direct Debits returned (ARUDD) in the last day"
           dashboard: pbp-schedules
 
+  # Payment schemes outside the UK (market packs). pbp_scheme_window_open{scheme,instant} comes from the market pack's
+  # hours and calendar, so these know each market's opening hours and bank holidays. The UK's schemes keep their own
+  # alerts above, so they are excluded here and nothing pages twice.
+  - name: payments-any-market
+    rules:
+      - alert: InstantSchemePaymentStuck
+        expr: |
+          max by (type, status) (pbp_payments_oldest_seconds{type!~"FPS|INTERNAL|CHAPS|BACS|DIRECT_DEBIT", status=~"INITIATED|CHECKS_PASSED|SUBMITTED|ACCEPTED"}) > 300
+            and on (type) label_replace(max by (scheme) (pbp_scheme_window_open{instant="true"}), "type", "$1", "scheme", "(.*)")
+        for: 2m
+        labels: { severity: page, flow: payments }
+        annotations:
+          summary: "A {{ $labels.type }} payment has been {{ $labels.status }} for {{ $value | humanizeDuration }}"
+          dashboard: pbp-payments
+      - alert: SchemePaymentStuck
+        expr: |
+          max by (type, status) (pbp_payments_oldest_seconds{type!~"FPS|INTERNAL|CHAPS|BACS|DIRECT_DEBIT", status=~"INITIATED|CHECKS_PASSED|SUBMITTED|ACCEPTED"}) > 3600
+            and on (type) label_replace(max by (scheme) (pbp_scheme_window_open{instant="false"}), "type", "$1", "scheme", "(.*)")
+        for: 5m
+        labels: { severity: page, flow: payments }
+        annotations:
+          summary: "A {{ $labels.type }} payment has been {{ $labels.status }} for {{ $value | humanizeDuration }}"
+          dashboard: pbp-payments
+      - alert: SchemeQueuedWhileWindowOpen
+        expr: |
+          max by (type) (pbp_payments_oldest_seconds{type!="CHAPS", status="QUEUED"}) > 900
+            and on (type) label_replace(max by (scheme) (pbp_scheme_window_open) == 1, "type", "$1", "scheme", "(.*)")
+        for: 15m
+        labels: { severity: page, flow: payments }
+        annotations:
+          summary: "{{ $labels.type }} payments are still QUEUED although {{ $labels.type }} is open"
+          dashboard: pbp-payments
+
   - name: onboarding
     rules:
+      - alert: IdentityEncryptionFailing
+        # Sign-up outside the UK refused because identity numbers could not be encrypted (no key) or decrypted (keys
+        # differ between the BFF and the Atfinity adapter, e.g. a half-done rotation). Every such sign-up fails.
+        expr: sum by (reason, application) (increase(pbp_identity_encryption_failures_total[15m])) > 0
+        labels: { severity: page, flow: onboarding }
+        annotations:
+          summary: "Sign-up with identity failing in {{ $labels.application }}: {{ $labels.reason }} ({{ $value }} in 15m)"
+          dashboard: pbp-onboarding
       - alert: OnboardingStuck
         expr: max by (step) (pbp_sagas_oldest_seconds{saga="ONBOARDING"}) > 3600
         for: 5m

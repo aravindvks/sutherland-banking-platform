@@ -107,6 +107,7 @@ for t in $TRIES; do
     echo "$p" | grep -q 'is closed; the payment will be sent when it opens' \
       || fail "$want payment $id history does not show it queued: $(echo "$p" | head -c 900)"
     done_when=COMPLETED
+    HOURS_ID=$id; HOURS_SCHEME=$want
   else
     p=$(wait_payment "$id" "$done_when|REJECTED|FAILED" 40)
   fi
@@ -279,6 +280,52 @@ if module_on recon; then
     echo "$rec" | grep -q '"source":"CARDS","matched":[1-9][0-9]*,"exceptions":0' || fail "Card settlements did not reconcile cleanly: $rec"
   fi
   pass "Reconciled: $(echo "$rec" | grep -o '"source":"[A-Z]*","matched":[0-9]*,"exceptions":[0-9]*' | tr '\n' ' ')"
+fi
+
+# Observability for this market: the payment on a scheme with hours is one trace, its metrics carry the market and
+# scheme, its log lines are in Loki, and no identity number or card number reached any log.
+if [ -n "${HOURS_ID:-}" ] && curl -sf "$PROM/-/ready" >/dev/null 2>&1; then
+  # Prometheus up means the observability stack runs: Tempo and Loki must answer too (they take ~20 s to be ready).
+  for _ in $(seq 1 45); do curl -sf "$TEMPO/ready" >/dev/null 2>&1 && curl -sf "$LOKI/ready" >/dev/null 2>&1 && break; sleep 2; done
+  curl -sf "$TEMPO/ready" >/dev/null 2>&1 || fail "Prometheus is up but Tempo is not ready at $TEMPO"
+  curl -sf "$LOKI/ready" >/dev/null 2>&1 || fail "Prometheus is up but Loki is not ready at $LOKI"
+  step "Observability: the $HOURS_SCHEME payment is one trace, counted with market=$MARKET, and its logs are in Loki"
+  HP=$(curl -sf "$BFF/v1/payments/$HOURS_ID" -H "$PRIYA_H"); HCORR=$(echo "$HP" | field correlationId)
+  [ -n "$HCORR" ] || fail "No correlationId on payment $HOURS_ID"
+  found=""
+  for _ in $(seq 1 30); do
+    for t in $(curl -s -G "$TEMPO/api/search" --data-urlencode "q={ span.pbp.correlation_id = \"$HCORR\" }" --data-urlencode limit=20 \
+        --data-urlencode "start=$(( $(date +%s) - 3600 ))" --data-urlencode "end=$(( $(date +%s) + 60 ))" | { grep -o '"traceID":"[0-9a-f]*"' || true; } | sed 's/.*:"\(.*\)"/\1/'); do
+      svc=$(curl -s "$TEMPO/api/traces/$t" | { grep -o '"key":"service.name","value":{"stringValue":"[^"]*"' || true; } | sed 's/.*"stringValue":"\(.*\)"/\1/' | sort -u | tr '\n' ' ')
+      echo " $svc " | grep -q " bff " && echo " $svc " | grep -q " orchestrator " && echo " $svc " | grep -q " essence-adapter " && { found="$t ($svc)"; break 2; }
+    done
+    sleep 2
+  done
+  [ -n "$found" ] || fail "No single trace for $HCORR spans bff, orchestrator and essence-adapter"
+  promq() { curl -s -G "$PROM/api/v1/query" --data-urlencode "query=$1" | { grep -o '"value":\[[^]]*\]' || true; } | head -1 | sed 's/.*,"\(.*\)"\]/\1/'; }
+  for _ in $(seq 1 30); do
+    done_n=$(promq "sum(pbp_payment_transitions_total{market=\"$MARKET\",type=\"$HOURS_SCHEME\",status=\"COMPLETED\"})")
+    queued_n=$(promq "sum(pbp_payment_transitions_total{market=\"$MARKET\",type=\"$HOURS_SCHEME\",status=\"QUEUED\"})")
+    win=$(promq "max(pbp_scheme_window_open{market=\"$MARKET\",scheme=\"$HOURS_SCHEME\"})")
+    [ -n "$done_n" ] && [ -n "$queued_n" ] && [ -n "$win" ] && break
+    sleep 3
+  done
+  [ -n "$done_n" ] && [ -n "$queued_n" ] || fail "No $HOURS_SCHEME QUEUED and COMPLETED transitions with market=$MARKET in Prometheus"
+  [ -n "$win" ] || fail "No pbp_scheme_window_open for $HOURS_SCHEME with market=$MARKET"
+  lines=""
+  for _ in $(seq 1 20); do
+    lines=$(curl -s -G "$LOKI/loki/api/v1/query_range" --data-urlencode "query={service=\"orchestrator\"} |= \"cid=$HCORR\"" \
+      --data-urlencode limit=5 --data-urlencode "start=$(( $(date +%s) - 3600 ))000000000" | { grep -o '"values":\[\[' || true; })
+    [ -n "$lines" ] && break
+    sleep 3
+  done
+  [ -n "$lines" ] || fail "No orchestrator log lines in Loki for cid=$HCORR"
+  pass "Trace $found; $HOURS_SCHEME transitions QUEUED=$queued_n COMPLETED=$done_n and window gauge for market=$MARKET; Loki has its log lines"
+fi
+
+if command -v docker >/dev/null 2>&1; then
+  step "Logs: no card number anywhere, and the test's identity number nowhere in the bank's services"
+  out=$("$HERE/check-logs.sh" "$SECRET") && pass "${out#PASS }" || fail "$out"
 fi
 
 echo
