@@ -67,4 +67,17 @@ class AeMarketPackTest {
             assertThat(id.workflow("INDIVIDUAL")).isEqualTo("AE_KYC_INDIVIDUAL");
         });
     }
+
+    @Test
+    void englishAndArabicAndOwnIban() {
+        context.run(c -> {
+            MarketPack ae = c.getBean(MarketPack.class);
+            assertThat(ae.languages()).extracting(java.util.Locale::toLanguageTag).containsExactly("en-AE", "ar-AE");
+            assertThat(ae.displayDecimals()).isEqualTo(2);
+            // Ravi's simulator account at bank 033: the same IBAN the market smoke test pays.
+            assertThat(ae.accountIdentifiers().ownAccount("033", "41550198").orElseThrow().field("iban"))
+                    .isEqualTo("AE110330000000041550198");
+            assertThat(ae.accountIdentifiers().ownAccount("33", "41550198")).isEmpty();
+        });
+    }
 }

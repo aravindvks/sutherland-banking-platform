@@ -5,6 +5,12 @@ import { market, type IdentityField, type Market } from './market';
 export const identityFields = (customerType: string, m: Market = market()): IdentityField[] =>
   (customerType === 'BUSINESS' ? m.identity?.business : m.identity?.individual) ?? [];
 
+/** How each choice reads in English (translated like any other text); unknown codes are shown as they are. */
+export const OPTION_LABELS: Record<string, string> = {
+  CC: 'Cédula de ciudadanía (CC)', CE: 'Cédula de extranjería (CE)',
+  PASSPORT: 'Passport', DRIVERS_LICENCE: "Driver's licence", VOTER_ID: 'Voter ID',
+};
+
 /** A field whose rule is a list of words ("CC|CE") is a choice, shown as a drop-down. */
 export const identityOptions = (f: IdentityField): string[] | null =>
   /^[A-Z_]+(\|[A-Z_]+)+$/.test(f.pattern) ? f.pattern.split('|') : null;

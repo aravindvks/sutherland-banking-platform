@@ -52,6 +52,18 @@ public final class AeIbanScheme implements AccountIdentifierScheme {
         return FIELDS;
     }
 
+    /** This bank's IBAN for one of its accounts: its 3-digit code, the account number padded to 16, check digits. */
+    @Override
+    public java.util.Optional<AccountIdentifier> ownAccount(String bankCode, String accountNumber) {
+        if (bankCode == null || !bankCode.matches("\\d{3}") || accountNumber == null || !accountNumber.matches("\\d{1,16}")) {
+            return java.util.Optional.empty();
+        }
+        String bban = bankCode + "0".repeat(16 - accountNumber.length()) + accountNumber;
+        String digits = bban + "1014" + "00";   // "AE" is A = 10, E = 14; check digits 00 while computing
+        int check = 98 - new BigInteger(digits).mod(BigInteger.valueOf(97)).intValue();
+        return java.util.Optional.of(of("AE" + (check < 10 ? "0" : "") + check + bban));
+    }
+
     /** The 16-digit account number inside the IBAN, after "AE", the check digits and the bank code. */
     @Override
     public String localAccountNumber(AccountIdentifier id) {

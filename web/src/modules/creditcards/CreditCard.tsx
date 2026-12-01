@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api, gbp, ApiError, type CreditCards, type Me } from '../../shared/api';
-import { currencySymbol, market } from '../../shared/market';
+import { currencySymbol, market, moneyShort } from '../../shared/market';
 
 // Credit card on Thredd credit processing: apply, read the offer, accept, then use and repay it.
 // The limit and APR come from the decision engine; balance, available credit and statements from Thredd.
@@ -90,8 +90,8 @@ function Offer({ customerId, app, notify, after }: {
         <div><dt>Credit limit</dt><dd className="balance">{gbp(app.offeredLimit)}</dd></div>
         <div><dt>Purchase rate</dt><dd>{app.purchaseApr}% p.a. (variable)</dd></div>
         <div><dt>Representative APR</dt><dd>{app.purchaseApr}% APR</dd></div>
-        <div><dt>Minimum payment</dt><dd>£5 or 1% of the balance plus interest and fees, whichever is more</dd></div>
-        <div><dt>Late payment fee</dt><dd>£12</dd></div>
+        <div><dt>Minimum payment</dt><dd>{moneyShort(5)} or 1% of the balance plus interest and fees, whichever is more</dd></div>
+        <div><dt>Late payment fee</dt><dd>{moneyShort(12)}</dd></div>
         <div><dt>Right to withdraw</dt><dd>14 days after the agreement</dd></div>
       </dl>
       <p className="muted small">Pre-contract credit information (SECCI) summary. The full agreement is regulated by the Consumer Credit Act 1974.</p>
@@ -134,7 +134,7 @@ function Account({ me, customerId, account, notify, after }: {
         </dl>
         {account.liveError && <p className="alert bad">{account.liveError}</p>}
         {account.balance?.startsWith('-') && <p className="alert">You have paid more than you owe. The extra is credited against future spending.</p>}
-        {account.status === 'ARREARS' && <p className="alert bad">A minimum payment was missed and a £12 fee charged. Paying the minimum on your next statement brings the account back up to date.</p>}
+        {account.status === 'ARREARS' && <p className="alert bad">A minimum payment was missed and a {moneyShort(12)} fee charged. Paying the minimum on your next statement brings the account back up to date.</p>}
         <form className="row" onSubmit={(e) => {
           e.preventDefault();
           run(async () => {

@@ -14,6 +14,8 @@ export type Me = {
     name: string | null;
     sortCode: string | null;
     accountNumber: string | null;
+    /** Outside the UK: the account as the market writes it (routing number, IBAN …), for others to pay it. */
+    identifier?: { scheme: string; fields: Record<string, string> };
     available: string | null;
     ledger?: string;
     balanceError?: string;
@@ -68,6 +70,7 @@ export type Onboarding = {
   accountId: string | null;
   sortCode: string | null;
   accountNumber: string | null;
+  identifier?: { scheme: string; fields: Record<string, string> };
   cardLast4: string | null;
   reason: string | null;
 };

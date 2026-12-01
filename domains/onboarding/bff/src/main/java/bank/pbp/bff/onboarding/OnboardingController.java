@@ -46,12 +46,15 @@ public class OnboardingController {
     private final Caller caller;
     private final JdbcClient jdbc;
     private final bank.pbp.common.market.MarketPack market;
+    private final String bankCode;
 
     public OnboardingController(IdempotencyStore idempotency, EventPublisher events, Caller caller, JdbcClient jdbc,
                                 RestClient.Builder builder,
                                 @Value("${pbp.services.orchestrator-url}") String orchestratorUrl,
-                                bank.pbp.common.market.MarketPack market) {
+                                bank.pbp.common.market.MarketPack market,
+                                @Value("${pbp.bank.code:${pbp.bank.sort-code}}") String bankCode) {
         this.market = market;
+        this.bankCode = bankCode;
         this.idempotency = idempotency;
         this.events = events;
         this.caller = caller;
@@ -114,6 +117,14 @@ public class OnboardingController {
             if (owner) {
                 caller.link(username, UUID.fromString(status.path("customerId").asText()), "onboarding:" + onboardingId);
             }
+        }
+        // Outside the UK, the new account as the market writes it (routing number, IBAN and so on), for the customer
+        // to give to people who pay them. UK status is unchanged: sort code and account number.
+        String accountNumber = status.path("accountNumber").asText(null);
+        if (status instanceof com.fasterxml.jackson.databind.node.ObjectNode node && accountNumber != null
+                && !bank.pbp.common.market.AccountIdentifier.ORIGINAL_SHAPE_SCHEME.equals(market.accountIdentifiers().scheme())) {
+            market.accountIdentifiers().ownAccount(bankCode, accountNumber)
+                    .ifPresent(id -> node.set("identifier", new com.fasterxml.jackson.databind.ObjectMapper().valueToTree(id.toJson())));
         }
         return status;
     }

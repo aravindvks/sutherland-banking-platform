@@ -4,9 +4,10 @@ import { useEffect, useState } from 'react';
 import { api, gbp, toDate, ApiError, type Cop, type Mandate, type Me, type Payment, type Schedule } from '../../shared/api';
 import { fmtDay } from '../../shared/format';
 import { accountFields, accountProblems, choiceLabel, creditorBody, defaultScheme, exampleAccount, fieldId, fieldOptions, hasHours, isSameBank, schemeChoices } from '../../shared/accountForm';
-import { currencySymbol, market, moneyShort, scheme, todayLocal } from '../../shared/market';
+import { currencySymbol, demoAmount, market, moneyShort, scheme, todayLocal } from '../../shared/market';
 import { journeyUrl } from '../../shared/observability';
-import { Pill, label, parseCreditor } from '../../shared/ui';
+import { t } from '../../shared/i18n';
+import { Pill, label, parseCreditor, paymentLabel } from '../../shared/ui';
 
 const BANK_SORT = '200001';
 const plusDays = (iso: string, n: number) => {
@@ -90,7 +91,7 @@ export function Payments({ me, customerId, payments, schedules, mandates, open, 
         const r = await api.pay(customerId, {
           debtorAccount: me.account.accountId, creditor, amount, remittanceInfo: form.reference, copResult, scheme,
         });
-        notify(`Payment accepted · ${r.correlationId}`);
+        notify(t('Payment accepted · {id}', { id: r.correlationId }));
         after();
         open(r.paymentId);
       } else {
@@ -100,11 +101,11 @@ export function Payments({ me, customerId, payments, schedules, mandates, open, 
           startDate: form.date, endDate: form.when === 'REPEAT' && form.endDate ? form.endDate : undefined,
           debtorAccount: me.account.accountId, creditor, amount, reference: form.reference, scheme, copResult,
         });
-        notify(form.when === 'LATER' ? `Payment scheduled for ${fmtDay(form.date)}` : 'Standing order set up');
+        notify(form.when === 'LATER' ? t('Payment scheduled for {date}', { date: fmtDay(form.date) }) : t('Standing order set up'));
         setTimeout(after, 1200);
       }
     } catch (err) {
-      notify(err instanceof ApiError ? `${err.code ?? 'Error'}: ${err.message}` : 'Payment failed');
+      notify(err instanceof ApiError ? `${err.code ?? t('Error')}: ${err.message}` : t('Payment failed'));
     } finally {
       setBusy(false);
     }
@@ -114,22 +115,22 @@ export function Payments({ me, customerId, payments, schedules, mandates, open, 
   return (
     <>
       <form className="panel stack" onSubmit={send}>
-        <h2>Send money</h2>
+        <h2>{t('Send money')}</h2>
         {market().code === 'uk'
           ? <p className="muted">Sort code 20-00-01 is this bank (instant transfer). Others go by Faster Payments, or CHAPS for large same-day payments. We check the name with the payee's bank first (Confirmation of Payee). 99-xx-xx is rejected by the scheme; 98-xx-xx is a bank outside the name check.</p>
-          : <p className="muted">Payments go by {schemeChoices().map((s) => s.name).join(' or ')}.{nameCheck ? ` We check the name with the payee's bank first (${nameCheck.name}).` : ''}</p>}
+          : <p className="muted">{t('Payments go by {schemes}.', { schemes: schemeChoices().map((s) => t(s.name)).join(t(' or ')) })}{nameCheck ? ` We check the name with the payee's bank first (${nameCheck.name}).` : ''}</p>}
         <div className="form">
-          <label className="field">Payee name<input id="payee" required value={form.name} onChange={(e) => set({ name: e.target.value })} /></label>
+          <label className="field">{t('Payee name')}<input id="payee" required value={form.name} onChange={(e) => set({ name: e.target.value })} /></label>
           {fields.map((f) => {
             const options = fieldOptions(f);
             return options ? (
-              <label className="field" key={f.name}>{f.label}
+              <label className="field" key={f.name}>{t(f.label)}
                 <select id={fieldId(f.name)} value={form.account[f.name] ?? options[0]} onChange={(e) => set({ account: { ...form.account, [f.name]: e.target.value } })}>
-                  {options.map((o) => <option key={o} value={o}>{o.charAt(0) + o.slice(1).toLowerCase()}</option>)}
+                  {options.map((o) => <option key={o} value={o}>{t(o.charAt(0) + o.slice(1).toLowerCase())}</option>)}
                 </select>
               </label>
             ) : (
-              <label className="field" key={f.name}>{f.label}<input id={fieldId(f.name)} required value={form.account[f.name] ?? ''}
+              <label className="field" key={f.name}>{t(f.label)}<input id={fieldId(f.name)} required value={form.account[f.name] ?? ''}
                 onChange={(e) => {
                   const account = { ...form.account, [f.name]: e.target.value };
                   // The market's rule (spaces and dashes ignored); the browser shows the hint, e.g. "must be 6 digits".
@@ -138,14 +139,14 @@ export function Payments({ me, customerId, payments, schedules, mandates, open, 
                 }} /></label>
             );
           })}
-          <label className="field">Amount ({currencySymbol()})<input id="amount" required inputMode="decimal" pattern="\d+(\.\d{1,2})?" value={form.amount} onChange={(e) => set({ amount: e.target.value })} /></label>
-          <label className="field">Reference<input id="ref" maxLength={18} value={form.reference} onChange={(e) => set({ reference: e.target.value })} /></label>
+          <label className="field">{t('Amount ({symbol})', { symbol: currencySymbol() })}<input id="amount" required inputMode="decimal" pattern="\d+(\.\d{1,2})?" value={form.amount} onChange={(e) => set({ amount: e.target.value })} /></label>
+          <label className="field">{t('Reference')}<input id="ref" maxLength={18} value={form.reference} onChange={(e) => set({ reference: e.target.value })} /></label>
         </div>
         <div className="row wrap">
           <span className="seg" role="group" aria-label="When">
             {(['NOW', 'LATER', 'REPEAT'] as When[]).map((w) => (
               <button type="button" key={w} aria-pressed={form.when === w} onClick={() => set({ when: w })}>
-                {w === 'NOW' ? 'Pay now' : w === 'LATER' ? 'On a date' : 'Standing order'}
+                {w === 'NOW' ? t('Pay now') : w === 'LATER' ? t('On a date') : t('Standing order')}
               </button>
             ))}
           </span>
@@ -153,7 +154,7 @@ export function Payments({ me, customerId, payments, schedules, mandates, open, 
             <span className="seg" role="group" aria-label="Scheme">
               {schemeChoices().map((s) => (
                 <button type="button" key={s.code} aria-pressed={form.scheme === s.code} onClick={() => set({ scheme: s.code })}>
-                  {choiceLabel(s, label(s.code) === s.code ? s.name : label(s.code), moneyShort)}
+                  {choiceLabel(s, label(s.code) === s.code ? t(s.name) : label(s.code), moneyShort, t)}
                 </button>
               ))}
             </span>
@@ -161,21 +162,21 @@ export function Payments({ me, customerId, payments, schedules, mandates, open, 
         </div>
         {form.when !== 'NOW' && (
           <div className="form">
-            <label className="field">{form.when === 'LATER' ? 'Pay on' : 'First payment'}<input id="date" type="date" required min={todayLocal()} value={form.date} onChange={(e) => set({ date: e.target.value })} /></label>
+            <label className="field">{form.when === 'LATER' ? t('Pay on') : t('First payment')}<input id="date" type="date" required min={todayLocal()} value={form.date} onChange={(e) => set({ date: e.target.value })} /></label>
             {form.when === 'REPEAT' && (
               <>
-                <label className="field">How often
+                <label className="field">{t('How often')}
                   <select id="freq" value={form.frequency} onChange={(e) => set({ frequency: e.target.value })}>
-                    <option value="MONTHLY">Monthly</option>
-                    <option value="WEEKLY">Weekly</option>
+                    <option value="MONTHLY">{t('Monthly')}</option>
+                    <option value="WEEKLY">{t('Weekly')}</option>
                   </select>
                 </label>
-                <label className="field">Last payment (optional)<input id="end" type="date" min={form.date} value={form.endDate} onChange={(e) => set({ endDate: e.target.value })} /></label>
+                <label className="field">{t('Last payment (optional)')}<input id="end" type="date" min={form.date} value={form.endDate} onChange={(e) => set({ endDate: e.target.value })} /></label>
               </>
             )}
           </div>
         )}
-        {!sameBank && hasHours(chosen) && <p className="muted small">{chosen!.name} runs {chosen!.opens}–{chosen!.cutOff} {market().code.toUpperCase()} time on working days; outside those hours the payment waits for the next opening. Payments of {moneyShort(market().limits.reviewThreshold)} or more are checked by our team first.</p>}
+        {!sameBank && hasHours(chosen) && <p className="muted small">{t('{scheme} runs {opens}–{cutOff} {market} time on working days; outside those hours the payment waits for the next opening. Payments of {threshold} or more are checked by our team first.', { scheme: t(chosen!.name), opens: chosen!.opens, cutOff: chosen!.cutOff, market: market().code.toUpperCase(), threshold: moneyShort(market().limits.reviewThreshold) })}</p>}
         {r && (
           <div className={`alert ${r.result === 'MATCH' ? 'ok' : r.result === 'NO_MATCH' ? 'bad' : 'warn'}`} role="status">
             {r.result === 'MATCH' && <><strong>Name matches.</strong> The account is held by {form.name.trim()}.</>}
@@ -195,15 +196,16 @@ export function Payments({ me, customerId, payments, schedules, mandates, open, 
         )}
         <div className="row">
           <button className="btn primary" disabled={busy || me.status !== 'ACTIVE' || (!!checked && !canSend)}>
-            {busy ? 'Working…' : nameCheck && !checked ? 'Check name' : form.when === 'NOW' ? 'Send' : form.when === 'LATER' ? 'Schedule payment' : 'Set up standing order'}
+            {busy ? t('Working…') : nameCheck && !checked ? 'Check name' : form.when === 'NOW' ? t('Send') : form.when === 'LATER' ? t('Schedule payment') : t('Set up standing order')}
           </button>
           {checked && <button type="button" className="btn small" onClick={() => setCop(null)}>Check again</button>}
         </div>
       </form>
       <Schedules customerId={customerId} schedules={schedules} notify={notify} after={after} />
-      <DirectDebits customerId={customerId} mandates={mandates} notify={notify} after={after} />
+      {/* Direct Debits are Bacs, UK-only so far. */}
+      {market().code === 'uk' && <DirectDebits customerId={customerId} mandates={mandates} notify={notify} after={after} />}
       <section className="panel stack">
-        <h2>All payments</h2>
+        <h2>{t('All payments')}</h2>
         <PaymentList payments={payments} open={open} />
       </section>
     </>
@@ -219,13 +221,13 @@ function Schedules({ customerId, schedules, notify, after }: {
       notify(text);
       setTimeout(after, 1500);
     } catch (err) {
-      notify(err instanceof ApiError ? err.message : 'Request failed');
+      notify(err instanceof ApiError ? err.message : t('Request failed'));
     }
   };
   return (
     <section className="panel stack">
-      <h2>Standing orders and scheduled payments</h2>
-      {!schedules.length ? <p className="muted">None yet. Choose “On a date” or “Standing order” above.</p> : (
+      <h2>{t('Standing orders and scheduled payments')}</h2>
+      {!schedules.length ? <p className="muted">{t('None yet. Choose “On a date” or “Standing order” above.')}</p> : (
         <div className="scroll">
           <table className="tx">
             <tbody>
@@ -235,18 +237,20 @@ function Schedules({ customerId, schedules, notify, after }: {
                 return (
                   <tr key={s.scheduleId}>
                     <td>
-                      <div>To {c.name} · <span className="num">{gbp(s.amount)}</span></div>
+                      <div>{t('To {name}', { name: c.name })} · <span className="num">{gbp(s.amount)}</span></div>
                       <div className="meta">
-                        {s.kind === 'ONE_OFF' ? `Once on ${fmtDay(s.startDate)}` : `${s.frequency === 'WEEKLY' ? 'Weekly' : 'Monthly'} from ${fmtDay(s.startDate)}${s.endDate ? ` to ${fmtDay(s.endDate)}` : ''}`}
-                        {active && s.nextDate ? ` · next ${fmtDay(s.nextDate)}` : ''}
-                        {s.paymentsMade ? ` · ${s.paymentsMade} paid${s.lastStatus && s.lastStatus !== 'COMPLETED' ? ` (last ${s.lastStatus.toLowerCase()})` : ''}` : ''}
-                        {s.scheme === 'CHAPS' ? ' · CHAPS' : ''}
+                        {s.kind === 'ONE_OFF' ? t('Once on {date}', { date: fmtDay(s.startDate) })
+                          : (s.frequency === 'WEEKLY' ? t('Weekly from {date}', { date: fmtDay(s.startDate) }) : t('Monthly from {date}', { date: fmtDay(s.startDate) }))
+                            + (s.endDate ? t(' to {date}', { date: fmtDay(s.endDate) }) : '')}
+                        {active && s.nextDate ? ` · ${t('next {date}', { date: fmtDay(s.nextDate) })}` : ''}
+                        {s.paymentsMade ? ` · ${t('{count} paid', { count: s.paymentsMade })}${s.lastStatus && s.lastStatus !== 'COMPLETED' ? ` (${t('last {status}', { status: t(s.lastStatus.toLowerCase()) })})` : ''}` : ''}
+                        {s.scheme && s.scheme !== 'FPS' && market().paymentSchemes.some((x) => x.code === s.scheme && !x.instant) ? ` · ${label(s.scheme) === s.scheme ? t(scheme(s.scheme)?.name ?? s.scheme) : label(s.scheme)}` : ''}
                       </div>
                     </td>
                     <td><Pill status={s.status} /></td>
                     <td className="actions">
-                      {active && <button className="btn small linklike" title="Demo: make the next payment now" onClick={() => act(() => api.runScheduleNow(customerId, s.scheduleId), 'Next payment sent now (demo)')}>Pay next now</button>}
-                      {active && <button className="btn small danger" onClick={() => act(() => api.cancelSchedule(customerId, s.scheduleId), 'Cancelled')}>Cancel</button>}
+                      {active && <button className="btn small linklike" title={t('Demo: make the next payment now')} onClick={() => act(() => api.runScheduleNow(customerId, s.scheduleId), t('Next payment sent now (demo)'))}>{t('Pay next now')}</button>}
+                      {active && <button className="btn small danger" onClick={() => act(() => api.cancelSchedule(customerId, s.scheduleId), t('Cancelled'))}>{t('Cancel')}</button>}
                     </td>
                   </tr>
                 );
@@ -299,7 +303,7 @@ function DirectDebits({ customerId, mandates, notify, after }: {
 }
 
 export function PaymentList({ payments, open }: { payments: Payment[]; open: (id: string) => void }) {
-  if (!payments.length) return <p className="muted">No payments yet. Send money, or use “Receive £20” in the demo bar.</p>;
+  if (!payments.length) return <p className="muted">{t('No payments yet. Send money, or use “Receive {amount}” in the demo bar.', { amount: moneyShort(demoAmount(20)) })}</p>;
   return (
     <div className="scroll">
       <table className="tx">
@@ -310,8 +314,8 @@ export function PaymentList({ payments, open }: { payments: Payment[]; open: (id
             return (
               <tr key={p.paymentId} className="click" tabIndex={0} onClick={() => open(p.paymentId)} onKeyDown={(e) => e.key === 'Enter' && open(p.paymentId)}>
                 <td>
-                  <div>{inbound ? `From ${c.debtorName ?? 'another bank'}` : `To ${c.name ?? '—'}`}</div>
-                  <div className="meta">{label(p.paymentType, c.scheme)}{p.scheduleId ? ' · standing order' : ''} · {toDate(p.createdAt).toLocaleString(market().locale)}</div>
+                  <div>{inbound ? t('From {name}', { name: c.debtorName ?? t('another bank') }) : t('To {name}', { name: c.name ?? '—' })}</div>
+                  <div className="meta">{paymentLabel(p.paymentType, c.scheme)}{p.scheduleId ? ` · ${t('standing order')}` : ''} · {toDate(p.createdAt).toLocaleString(market().locale)}</div>
                 </td>
                 <td><Pill status={p.status} /></td>
                 <td className={`amt num ${inbound ? 'in' : ''}`}>{inbound ? '+' : '−'}{gbp(p.amount)}</td>
@@ -345,23 +349,23 @@ export function PaymentDetail({ id, back, customerId, notify }: { id: string; ba
   const c = parseCreditor(p?.creditor);
   return (
     <section className="panel stack">
-      <div><button className="btn small" onClick={back}>← All payments</button></div>
-      {!p ? <p className="muted">Waiting for the payment to be recorded…</p> : (
+      <div><button className="btn small" onClick={back}>{t('← All payments')}</button></div>
+      {!p ? <p className="muted">{t('Waiting for the payment to be recorded…')}</p> : (
         <>
           <div className="row between">
             <div>
-              <p className="eyebrow">{label(p.paymentType, c.scheme)}</p>
-              <h2>{p.paymentType === 'INBOUND' ? `From ${c.debtorName}` : `To ${c.name}`}</h2>
+              <p className="eyebrow">{paymentLabel(p.paymentType, c.scheme)}</p>
+              <h2>{p.paymentType === 'INBOUND' ? t('From {name}', { name: c.debtorName }) : t('To {name}', { name: c.name })}</h2>
             </div>
             <div className="row"><span className="balance small num">{gbp(p.amount)}</span><Pill status={p.status} /></div>
           </div>
           <dl className="kv">
-            <div><dt>Correlation ID</dt><dd className="mono small">{p.correlationId}
-              {journeyUrl(p.correlationId) && <> · <a href={journeyUrl(p.correlationId)!} target="_blank" rel="noreferrer">trace ↗</a></>}</dd></div>
-            <div><dt>Payment ID</dt><dd className="mono small">{p.paymentId}</dd></div>
-            {p.finastraRef && <div><dt>{p.paymentType === 'DIRECT_DEBIT' ? 'Bacs reference' : 'Finastra reference'}</dt><dd className="mono small">{p.finastraRef}</dd></div>}
+            <div><dt>{t('Correlation ID')}</dt><dd className="mono small">{p.correlationId}
+              {journeyUrl(p.correlationId) && <> · <a href={journeyUrl(p.correlationId)!} target="_blank" rel="noreferrer">{t('trace ↗')}</a></>}</dd></div>
+            <div><dt>{t('Payment ID')}</dt><dd className="mono small">{p.paymentId}</dd></div>
+            {p.finastraRef && <div><dt>{p.paymentType === 'DIRECT_DEBIT' ? 'Bacs reference' : t('Finastra reference')}</dt><dd className="mono small">{p.finastraRef}</dd></div>}
             {p.copResult && <div><dt>Name check</dt><dd>{p.copResult.replace('_', ' ').toLowerCase()}</dd></div>}
-            {p.fee && Number(p.fee) > 0 && <div><dt>Fee</dt><dd className="num">{gbp(p.fee)}</dd></div>}
+            {p.fee && Number(p.fee) > 0 && <div><dt>{t('Fee')}</dt><dd className="num">{gbp(p.fee)}</dd></div>}
             {p.paymentType === 'DIRECT_DEBIT' && <div><dt>Service user</dt><dd>{c.serviceUserNumber} · {c.payerReference}</dd></div>}
           </dl>
           {p.paymentType === 'DIRECT_DEBIT' && p.status === 'COMPLETED' && (
@@ -377,7 +381,7 @@ export function PaymentDetail({ id, back, customerId, notify }: { id: string; ba
               }}>Claim a refund (Direct Debit Guarantee)</button>
             </div>
           )}
-          <h3>Timeline</h3>
+          <h3>{t('Timeline')}</h3>
           <ol className="timeline">
             {p.history?.map((h, i) => (
               <li key={i} className={['REJECTED', 'FAILED', 'FLAGGED'].includes(h.to) ? 'bad' : ''}>

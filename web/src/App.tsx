@@ -2,14 +2,17 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, auth, demo, gbp, ApiError, type CreditCards, type Mandate, type Me, type Payment, type Schedule } from './shared/api';
 import { fmtDay, fmtSort } from './shared/format';
 import { dashboardUrl } from './shared/observability';
-import { Pill } from './shared/ui';
+import { Pill, label } from './shared/ui';
 import { has, toModules, type Modules } from './shared/modules';
 import { Welcome } from './modules/onboarding/Onboarding';
 import { PaymentDetail, PaymentList, Payments } from './modules/payments/Payments';
 import { CardView } from './modules/cards/CardView';
 import CreditCardView from './modules/creditcards/CreditCard';
 import Staff from './staff/Staff';
-import { currencySymbol, market, setMarket } from './shared/market';
+import { currencySymbol, demoAmount, market, moneyShort, setMarket } from './shared/market';
+import { language, pickLanguage, saveLanguage, setLanguage, t, type Lang } from './shared/i18n';
+import { LanguageSwitch } from './shared/LanguageSwitch';
+import { schemeChoices } from './shared/accountForm';
 
 const STORAGE_KEY = 'pbp.customerId';
 
@@ -44,6 +47,17 @@ export default function App() {
       .finally(() => setChecking(false));
   }, []);
   const [toast, setToast] = useState<string | null>(null);
+  // The market (currency, languages, local time) for every screen; the UK and English until it loads.
+  const [, setLang] = useState<Lang>(language());
+  useEffect(() => {
+    api.market().then((b) => {
+      const m = setMarket(b);
+      // Staff screens stay in English; customers get the market's language (or the one they chose).
+      const lang = location.pathname.startsWith('/staff') || location.hash === '#staff' ? 'en' : pickLanguage(m.languages);
+      setLanguage(lang);
+      setLang(lang);
+    }).catch(() => undefined);
+  }, []);
   const isStaff = () => location.hash === '#staff' || location.pathname.startsWith('/staff');
   const [staffView, setStaffView] = useState(isStaff);
 
@@ -67,12 +81,12 @@ export default function App() {
   return (
     <>
       {staffView ? <Staff notify={setToast} /> : checking ? (
-        <main className="shell narrow"><p className="muted">Signing you in…</p></main>
+        <main className="shell narrow"><p className="muted">{t('Signing you in…')}</p></main>
       ) : customerId ? (
-        <Bank customerId={customerId} notify={setToast}
+        <Bank customerId={customerId} notify={setToast} onLanguage={(l) => { setLanguage(l); saveLanguage(l); setLang(l); }}
           onSignOut={() => { saveCustomer(null); setCustomerId(null); if (auth.enabled) auth.logout(); }} />
       ) : (
-        <Welcome onReady={signIn} notify={setToast} />
+        <Welcome onReady={signIn} notify={setToast} onLanguage={(l) => { setLanguage(l); saveLanguage(l); setLang(l); }} />
       )}
       {toast && <div className="toast" role="status">{toast}</div>}
     </>
@@ -84,7 +98,16 @@ export default function App() {
 // Signed-in bank
 // ---------------------------------------------------------------------------------------------
 
-function Bank({ customerId, notify, onSignOut }: { customerId: string; notify: (m: string) => void; onSignOut: () => void }) {
+/** The customer's account as the market writes it ("Routing number 026009593 · Account number 41550198"). */
+function ownAccountParts(me: Me | null): { label: string; value: string }[] {
+  const id = me?.account?.identifier;
+  if (!id) return [];
+  return market().accountIdentifier.fields
+    .filter((f) => id.fields[f.name] && f.name !== 'accountType')
+    .map((f) => ({ label: t(f.label), value: f.name === 'iban' ? id.fields[f.name].replace(/(.{4})/g, '$1 ').trim() : id.fields[f.name] }));
+}
+
+function Bank({ customerId, notify, onSignOut, onLanguage }: { customerId: string; notify: (m: string) => void; onSignOut: () => void; onLanguage: (l: Lang) => void }) {
   const [tab, setTab] = useState<Tab>('home');
   const [me, setMe] = useState<Me | null>(null);
   const [payments, setPayments] = useState<Payment[]>([]);
@@ -96,9 +119,6 @@ function Bank({ customerId, notify, onSignOut }: { customerId: string; notify: (
   // Which modules this bank runs: their tabs and demo buttons only.
   const [modules, setModules] = useState<Modules>(null);
   useEffect(() => { api.modules().then((b) => setModules(toModules(b))).catch(() => setModules(null)); }, []);
-  // The market (currency, language, local time): money and dates follow it; the UK until it loads.
-  const [, setMarketInUse] = useState(market());
-  useEffect(() => { api.market().then((b) => setMarketInUse(setMarket(b))).catch(() => undefined); }, []);
   const tabs = (['home', 'payments', 'card', 'credit'] as Tab[])
     .filter((t) => (t === 'card' ? has(modules, 'cards') : t === 'credit' ? has(modules, 'creditcards') : true));
 
@@ -114,7 +134,7 @@ function Bank({ customerId, notify, onSignOut }: { customerId: string; notify: (
       setMandates(dd);
       setError(null);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Cannot reach the bank');
+      setError(err instanceof ApiError ? err.message : t('Cannot reach the bank'));
     }
   }, [customerId]);
 
@@ -159,23 +179,26 @@ function Bank({ customerId, notify, onSignOut }: { customerId: string; notify: (
           <div className="hero-top">
             <span className="wordmark">Sutherland Banking Platform</span>
             <span className="spacer" />
-            <span className="hero-who">{me?.account?.name ?? 'Loading…'}</span>
-            <span className={`live ${live ? 'on' : ''}`} title={live ? 'Updates arrive as they happen' : 'Reconnecting'}>{live ? 'Live' : 'Offline'}</span>
-            <a className="hero-link" href="/staff">Staff portal</a>
-            <button className="hero-link" onClick={onSignOut}>Sign out</button>
+            <span className="hero-who">{me?.account?.name ?? t('Loading…')}</span>
+            <span className={`live ${live ? 'on' : ''}`} title={live ? t('Updates arrive as they happen') : t('Reconnecting')}>{live ? t('Live') : t('Offline')}</span>
+            <LanguageSwitch onLanguage={onLanguage} className="hero-link" />
+            <a className="hero-link" href="/staff">{t('Staff portal')}</a>
+            <button className="hero-link" onClick={onSignOut}>{t('Sign out')}</button>
           </div>
           <div className="hero-balance">
             <Amount value={me?.account?.available} />
             <p className="hero-sub">
-              {me?.customerType === 'BUSINESS' ? 'Business current account' : 'Current account'}
-              {me?.account?.sortCode ? <> · sort code <strong className="num">{fmtSort(me.account.sortCode)}</strong> · account <strong className="num">{me.account.accountNumber}</strong></> : null}
-              {me?.account?.ledger && me.account.ledger !== me.account.available ? ` · ${gbp(me.account.ledger)} including pending card payments` : ''}
+              {me?.customerType === 'BUSINESS' ? t('Business current account') : t('Current account')}
+              {me?.account?.identifier
+                ? ownAccountParts(me).map((p) => <span key={p.label}> · {p.label} <strong className="num">{p.value}</strong></span>)
+                : me?.account?.sortCode ? <> · sort code <strong className="num">{fmtSort(me.account.sortCode)}</strong> · account <strong className="num">{me.account.accountNumber}</strong></> : null}
+              {me?.account?.ledger && me.account.ledger !== me.account.available ? ` · ${t('{amount} including pending card payments', { amount: gbp(me.account.ledger) })}` : ''}
             </p>
           </div>
           <nav className="tabs" aria-label="Sections">
             {tabs.map((t) => (
               <button key={t} aria-current={tab === t ? 'page' : undefined} onClick={() => { setTab(t); setSelected(null); }}>
-                {t === 'home' ? 'Overview' : t === 'payments' ? 'Payments' : t === 'card' ? 'Debit card' : 'Credit card'}
+                {tabName(t)}
               </button>
             ))}
           </nav>
@@ -183,7 +206,7 @@ function Bank({ customerId, notify, onSignOut }: { customerId: string; notify: (
       </header>
       <main className="shell">
         {error && <p className="alert bad">{error}</p>}
-        {frozen && <p className="alert bad"><strong>Account under review.</strong> Card payments and transfers are paused while the bank completes a compliance check.</p>}
+        {frozen && <p className="alert bad"><strong>{t('Account under review.')}</strong> {t('Card payments and transfers are paused while the bank completes a compliance check.')}</p>}
         {tab === 'home' && me && <Home me={me} payments={payments} open={(id) => { setTab('payments'); setSelected(id); }} />}
         {tab === 'payments' && me && (
           selected
@@ -197,14 +220,17 @@ function Bank({ customerId, notify, onSignOut }: { customerId: string; notify: (
   );
 }
 
-/** The balance in the account band: pounds large, pence small. */
+const tabName = (tab: Tab) => (tab === 'home' ? t('Overview') : tab === 'payments' ? t('Payments') : tab === 'card' ? t('Debit card') : t('Credit card'));
+
+/** The balance in the account band: pounds large, pence small (no pence where the market shows money whole). */
 function Amount({ value }: { value: string | null | undefined }) {
   if (value == null) return <div className="hero-amount">—</div>;
   const n = Number(value);
-  const [pounds, pence] = Math.abs(n).toFixed(2).split('.');
+  const whole = market().displayDecimals === 0;
+  const [pounds, pence] = Math.abs(n).toFixed(whole ? 0 : 2).split('.');
   return (
     <div className="hero-amount" aria-label={gbp(value)}>
-      {n < 0 ? '−' : ''}{currencySymbol()}{Number(pounds).toLocaleString(market().locale)}<span className="pence">.{pence}</span>
+      {n < 0 ? '−' : ''}{currencySymbol()}{Number(pounds).toLocaleString(market().locale)}{whole ? null : <span className="pence">.{pence}</span>}
     </div>
   );
 }
@@ -213,17 +239,23 @@ function Home({ me, payments, open }: { me: Me; payments: Payment[]; open: (id: 
   return (
     <>
       <section className="panel stack">
-        <h2>Your account</h2>
+        <h2>{t('Your account')}</h2>
         {me.account?.balanceError && <p className="alert warn">{me.account.balanceError}</p>}
         <dl className="kv">
-          <div><dt>Sort code</dt><dd className="num">{fmtSort(me.account?.sortCode)}</dd></div>
-          <div><dt>Account number</dt><dd className="num">{me.account?.accountNumber ?? '—'}</dd></div>
-          <div><dt>Status</dt><dd><Pill status={me.status} /></dd></div>
-          <div><dt>Identity check</dt><dd>{me.kycStatus ?? '—'}{me.riskRating ? ` · risk ${me.riskRating.toLowerCase()}` : ''}</dd></div>
+          {me.account?.identifier ? ownAccountParts(me).map((p) => (
+            <div key={p.label}><dt>{p.label}</dt><dd className="num">{p.value}</dd></div>
+          )) : (
+            <>
+              <div><dt>Sort code</dt><dd className="num">{fmtSort(me.account?.sortCode)}</dd></div>
+              <div><dt>Account number</dt><dd className="num">{me.account?.accountNumber ?? '—'}</dd></div>
+            </>
+          )}
+          <div><dt>{t('Status')}</dt><dd><Pill status={me.status} /></dd></div>
+          <div><dt>{t('Identity check')}</dt><dd>{me.kycStatus ?? '—'}{me.riskRating ? ` · ${t('risk {level}', { level: me.riskRating.toLowerCase() })}` : ''}</dd></div>
         </dl>
       </section>
       <section className="panel stack">
-        <h2>Recent payments</h2>
+        <h2>{t('Recent payments')}</h2>
         <PaymentList payments={payments.slice(0, 5)} open={open} />
       </section>
     </>
@@ -237,30 +269,40 @@ function Home({ me, payments, open }: { me: Me; payments: Payment[]; open: (id: 
 
 function DemoBar({ me, mandates, credit, modules, notify, after }: { me: Me | null; mandates: Mandate[]; credit: CreditCards | null; modules: Modules; notify: (m: string) => void; after: () => void }) {
   const cc = credit?.accounts.find((a) => a.status === 'ACTIVE' || a.status === 'ARREARS');
-  const [merchant, setMerchant] = useState('3.50|Bean There Cafe|contactless');
+  // Sample merchants, with amounts in the market's money (£3.50 in the UK).
+  const merchants = [
+    [demoAmount(3.5), 'Bean There Cafe', 'contactless', t('Cafe')],
+    [demoAmount(45), 'Northwind Online', 'online', t('Online store')],
+    [demoAmount(100), 'ATM Liverpool St', 'atm', t('ATM')],
+    [demoAmount(400), 'Volt Electronics', 'chip', t('Electronics')],
+  ];
+  const [merchant, setMerchant] = useState(merchants[0].slice(0, 3).join('|'));
+  const uk = market().code === 'uk';
+  // Money in from another bank by the market's everyday scheme: Faster Payment in the UK, RTP, ACH, Aani, Bre-B elsewhere.
+  const inScheme = uk ? label('FPS') : schemeChoices().find((x) => x.instant)?.name ?? schemeChoices()[0]?.name ?? '';
   const run = async (fn: () => Promise<string>) => {
     try {
       notify(await fn());
       setTimeout(after, 800);
     } catch (err) {
-      notify(err instanceof ApiError ? err.message : 'Demo action failed');
+      notify(err instanceof ApiError ? err.message : t('Demo action failed'));
     }
   };
   const [amount, name, channel] = merchant.split('|');
   return (
     <div className="band">
       <div className="band-inner">
-        <span className="tag">Demo controls</span>
+        <span className="tag">{t('Demo controls')}</span>
         <select id="merchant" aria-label="Merchant" value={merchant} onChange={(e) => setMerchant(e.target.value)}>
-          <option value="3.50|Bean There Cafe|contactless">Cafe · £3.50 · contactless</option>
-          <option value="45.00|Northwind Online|online">Online store · £45</option>
-          <option value="100.00|ATM Liverpool St|atm">ATM · £100</option>
-          <option value="400.00|Volt Electronics|chip">Electronics · £400 · chip</option>
+          {merchants.map(([a, n, ch, what]) => (
+            <option key={n} value={`${a}|${n}|${ch}`}>{what} · {moneyShort(a)}{ch === 'contactless' || ch === 'chip' ? ` · ${t(ch)}` : ''}</option>
+          ))}
         </select>
         <button className="bbtn primary" disabled={!me?.card} onClick={() => run(async () => {
           const d = await demo.tap(me!.card!.token, amount, name, channel);
-          return d.decision === 'APPROVE' ? `Approved ${gbp(amount)} at ${name} (${d.latencyMs} ms)` : `Declined: ${d.reason}`;
-        })}>Tap card</button>
+          return d.decision === 'APPROVE' ? t('Approved {amount} at {merchant} ({ms} ms)', { amount: gbp(amount), merchant: name, ms: d.latencyMs })
+            : t('Declined: {reason}', { reason: d.reason });
+        })}>{t('Tap card')}</button>
         {has(modules, 'creditcards') && <><button className="bbtn" disabled={!cc} onClick={() => run(async () => {
           const d = await demo.tap(cc!.cardToken, amount, name, channel);
           return d.decision === 'APPROVE' ? `Credit card approved ${gbp(amount)} at ${name} (${d.latencyMs} ms)` : `Credit card declined: ${d.reason}`;
@@ -270,10 +312,11 @@ function DemoBar({ me, mandates, credit, modules, notify, after }: { me: Me | nu
           return `Thredd statement: ${gbp(s.balance)}, minimum ${gbp(s.minimumPayment)} due in 60 seconds (demo)`;
         })}>Credit statement</button></>}
         <button className="bbtn" disabled={!me?.account} onClick={() => run(async () => {
-          await demo.receive(me!.account!.accountId, '20.00');
-          return 'Arjun sent you £20 by Faster Payment';
-        })}>Receive £20</button>
-        <button className="bbtn" disabled={!me?.account} onClick={() => run(async () => {
+          await demo.receive(me!.account!.accountId, demoAmount(20));
+          return t('{name} sent you {amount} by {scheme}', { name: 'Arjun', amount: moneyShort(demoAmount(20)), scheme: inScheme });
+        })}>{t('Receive {amount}', { amount: moneyShort(demoAmount(20)) })}</button>
+        {/* Bacs salaries and Direct Debits are UK-only so far. */}
+        {uk && <><button className="bbtn" disabled={!me?.account} onClick={() => run(async () => {
           await demo.salary(me!.account!.accountId, '2500.00');
           return 'ACME LTD paid your salary of £2,500 by Bacs';
         })}>Salary (Bacs)</button>
@@ -285,13 +328,13 @@ function DemoBar({ me, mandates, credit, modules, notify, after }: { me: Me | nu
           const m = mandates.find((x) => x.status === 'ACTIVE') ?? mandates[0];
           await demo.collect(m.mandateRef, '45.00');
           return `${m.originatorName} collected £45 by Direct Debit`;
-        })}>Collect Direct Debit</button>
+        })}>Collect Direct Debit</button></>}
         <button className="bbtn" disabled={!me?.kycCaseId} onClick={() => run(async () => {
           await demo.sanctionsHit(me!.kycCaseId!);
-          return 'Atfinity rescreening raised a possible sanctions match';
-        })}>Sanctions hit</button>
+          return t('Atfinity rescreening raised a possible sanctions match');
+        })}>{t('Sanctions hit')}</button>
         {dashboardUrl() && <a className="bbtn" href={dashboardUrl()!} target="_blank" rel="noreferrer"
-          title="Grafana: see what the demo actions just did, as metrics, logs and traces">Observability ↗</a>}
+          title={t('Grafana: see what the demo actions just did, as metrics, logs and traces')}>{t('Observability ↗')}</a>}
       </div>
     </div>
   );
@@ -301,33 +344,37 @@ function DemoBar({ me, mandates, credit, modules, notify, after }: { me: Me | nu
 
 /** Short customer-facing text for a pushed event, or null to refresh silently. */
 function describe(type: string, d: Record<string, unknown>): string | null {
-  const amount = (d.amount as { value?: string } | undefined)?.value;
+  const amount = gbp((d.amount as { value?: string } | undefined)?.value);
+  const v = { amount, merchant: String(d.merchant), reason: String(d.reason), originator: String(d.originatorName),
+    creditor: String(d.creditorName), debtor: String(d.debtorName) };
   switch (type) {
-    case 'card.authorised': return `Card payment ${gbp(amount)} at ${d.merchant}`;
-    case 'card.declined': return `Card declined at ${d.merchant}: ${d.reason}`;
-    case 'payment.completed': return d.type === 'DIRECT_DEBIT' ? `Direct Debit of ${gbp(amount)} paid to ${d.originatorName}` : `Payment of ${gbp(amount)} completed`;
-    case 'payment.held': return `Payment of ${gbp(amount)} is waiting for approval by our team`;
-    case 'payment.queued': return `CHAPS payment of ${gbp(amount)} will go when CHAPS opens`;
-    case 'payment.presented': return `${d.originatorName} will collect ${gbp(amount)} by Direct Debit on ${fmtDay(String(d.dueDate))}`;
-    case 'payment.returned': return `Direct Debit of ${gbp(amount)} to ${d.originatorName} was not paid: ${d.reason}`;
-    case 'payment.refunded': return `Refunded ${gbp(amount)} under the Direct Debit Guarantee`;
+    case 'card.authorised': return t('Card payment {amount} at {merchant}', v);
+    case 'card.declined': return t('Card declined at {merchant}: {reason}', v);
+    case 'payment.completed': return d.type === 'DIRECT_DEBIT' ? `Direct Debit of ${amount} paid to ${d.originatorName}` : t('Payment of {amount} completed', v);
+    case 'payment.held': return t('Payment of {amount} is waiting for approval by our team', v);
+    case 'payment.queued': return market().code === 'uk' ? `CHAPS payment of ${amount} will go when CHAPS opens`
+      : t('Payment of {amount} will go when the scheme opens', v);
+    case 'payment.presented': return `${d.originatorName} will collect ${amount} by Direct Debit on ${fmtDay(String(d.dueDate))}`;
+    case 'payment.returned': return `Direct Debit of ${amount} to ${d.originatorName} was not paid: ${d.reason}`;
+    case 'payment.refunded': return `Refunded ${amount} under the Direct Debit Guarantee`;
     case 'directdebit.mandate_created': return `New Direct Debit set up for ${d.originatorName}`;
     case 'directdebit.mandate_cancelled': return `Direct Debit to ${d.originatorName} cancelled`;
     case 'directdebit.claim_refused': return `Refund not possible: ${d.reason}`;
-    case 'schedule.created': return d.kind === 'ONE_OFF' ? `Payment to ${d.creditorName} scheduled` : `Standing order to ${d.creditorName} set up`;
-    case 'schedule.cancelled': return `${d.kind === 'ONE_OFF' ? 'Scheduled payment' : 'Standing order'} to ${d.creditorName} cancelled`;
-    case 'payment.rejected': return `Payment of ${gbp(amount)} rejected: ${d.reason}`;
+    case 'schedule.created': return d.kind === 'ONE_OFF' ? t('Payment to {creditor} scheduled', v) : t('Standing order to {creditor} set up', v);
+    case 'schedule.cancelled': return d.kind === 'ONE_OFF' ? t('Scheduled payment to {creditor} cancelled', v) : t('Standing order to {creditor} cancelled', v);
+    case 'payment.rejected': return t('Payment of {amount} rejected: {reason}', v);
     case 'creditcard.offered': return `Credit card offer: ${gbp(String(d.creditLimit))} at ${d.purchaseApr}% APR`;
     case 'creditcard.declined': return 'Your credit card application was declined';
     case 'creditcard.referred': return 'Your credit card application is with an underwriter';
     case 'creditcard.opened': return `Your credit card ending ${d.last4} is ready`;
     case 'creditcard.repayment_completed': return 'Credit card repayment received';
     case 'creditcard.statement_ready': return `New credit card statement: minimum ${gbp(String(d.minimumPayment))} due ${d.dueDate}`;
-    case 'creditcard.payment_missed': return `Credit card minimum payment missed: £${d.lateFee} fee charged`;
-    case 'payment.received': return d.status === 'FLAGGED' ? `${gbp(amount)} received and held for review` : `You received ${gbp(amount)} from ${d.debtorName}${d.scheme === 'BACS' ? ' by Bacs' : ''}`;
-    case 'payment.released': return `Held payment of ${gbp(amount)} released`;
-    case 'customer.status_changed': return d.to === 'FROZEN' ? 'Your account is under review' : d.to === 'ACTIVE' ? 'Your account is fully available' : null;
-    case 'card.controls_changed': return 'Card settings updated';
+    case 'creditcard.payment_missed': return `Credit card minimum payment missed: ${currencySymbol()}${d.lateFee} fee charged`;
+    case 'payment.received': return d.status === 'FLAGGED' ? t('{amount} received and held for review', v)
+      : d.scheme === 'BACS' ? `You received ${amount} from ${d.debtorName} by Bacs` : t('You received {amount} from {debtor}', v);
+    case 'payment.released': return t('Held payment of {amount} released', v);
+    case 'customer.status_changed': return d.to === 'FROZEN' ? t('Your account is under review') : d.to === 'ACTIVE' ? t('Your account is fully available') : null;
+    case 'card.controls_changed': return t('Card settings updated');
     default: return null;
   }
 }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ApiError, auth, authHeaders, gbp, toDate } from '../shared/api';
 import { dashboardUrl, journeyUrl } from '../shared/observability';
 import { has, toModules, type Modules } from '../shared/modules';
-import { market, setMarket, type Market } from '../shared/market';
+import { market, moneyShort, setMarket, type Market } from '../shared/market';
 
 /** A correlation ID that opens its journey in Grafana when VITE_GRAFANA_URL is set; plain text otherwise. */
 function Cid({ id }: { id?: string | null }) {
@@ -194,7 +194,7 @@ export default function Staff({ notify }: { notify: (m: string) => void }) {
 
       <section className="panel stack">
         <div className="row between"><h2>High-value payments to approve</h2><span className="pill p-n">{held.length} waiting</span></div>
-        {!held.length ? <p className="muted">None. Payments of £10,000 or more wait here for approval (try a CHAPS payment in the customer app).</p> : (
+        {!held.length ? <p className="muted">None. Payments of {moneyShort(market().limits.reviewThreshold)} or more wait here for approval (try a {market().code === 'uk' ? 'CHAPS' : 'large'} payment in the customer app).</p> : (
           <div className="scroll">
             <table className="tx">
               <tbody>
@@ -224,7 +224,7 @@ export default function Staff({ notify }: { notify: (m: string) => void }) {
       {has(modules, 'creditcards') && (
       <section className="panel stack">
         <div className="row between"><h2>Credit card applications to underwrite</h2><span className="pill p-n">{referrals.length} waiting</span></div>
-        {!referrals.length ? <p className="muted">None. The decision engine refers applications over £5,000 (apply in the customer app's Credit card tab).</p> : (
+        {!referrals.length ? <p className="muted">None. The decision engine refers applications over {moneyShort(5000)} (apply in the customer app's Credit card tab).</p> : (
           <div className="scroll">
             <table className="tx">
               <tbody>

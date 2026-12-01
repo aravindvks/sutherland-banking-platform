@@ -271,6 +271,22 @@ Steps 7 and 8 (full smoke tests, then dropping the old columns) are still to com
   the outbox table, Kafka and Temporal history, as name and e-mail do today. Before real customers' data is used,
   encrypt those payloads (a Temporal payload codec, and field encryption on the onboarding topic).
 
+- **Customer screens:**
+  - **Languages:** each pack lists the languages its screens use (`languages()`): English in the UK, US and
+    Jamaica; English and Arabic in the UAE (right to left); Spanish then English in Colombia. Customers can switch
+    where there are two. The text is in `web/src/shared/i18n`, with the English sentence as its own key, so English
+    screens read exactly as written. A test fails if any sentence lacks its Spanish or Arabic version. The Spanish
+    and Arabic are drafts, to be reviewed by native speakers before customers see them. Staff screens stay in
+    English.
+  - **Money:** shown with the pack's `displayDecimals()`; Colombian pesos are whole (`$ 1.234.567`). Amounts are
+    still sent with two decimals.
+  - **Own account details:** shown in the market's format, from the pack's `ownAccount()` and `PBP_BANK_CODE` (a
+    routing number, an IBAN, bank and branch). `/v1/me` and the onboarding result carry them as `identifier`
+    outside the UK.
+  - **Demo amounts:** scaled to the market's currency.
+  - **UK-only features stay UK-only on screen:** Bacs and Direct Debit buttons, the Direct Debits section and the
+    name-check messages.
+
 **Still UK-only (other markets refuse these clearly or do not offer them yet):**
 
 - **Name check:** none of the four markets has one yet, so saving a payee skips it and the name-check endpoint
@@ -289,7 +305,9 @@ core modules only, and starts the stack on the simulators. `scripts/smoke-market
 - a payee saves by those details, and saving it again keeps one payee;
 - an inbound credit arrives by the market's default scheme, with the payer's account on record;
 - sign-up without a required identity field is refused, and with them it completes, running the market's Atfinity
-  workflow with exactly those fields.
+  workflow with exactly those fields;
+- the market publishes its languages and money decimals, and a new customer's account comes back in the market's
+  format, from both the onboarding result and `/v1/me`.
 
 The stack must run with the bank code the script expects: US `026009593`, Jamaica `77`, UAE `033`, Colombia
 `1001`.

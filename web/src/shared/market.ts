@@ -16,6 +16,10 @@ export type Market = {
   currency: string;
   locale: string;
   zone: string;
+  /** Languages the customer screens offer, first the default ("es-CO", "en-US"); older BFFs leave it out. */
+  languages?: string[];
+  /** Decimals money is shown with: 2 for most currencies, 0 for Colombian pesos. Older BFFs leave it out. */
+  displayDecimals?: number;
   accountIdentifier: { scheme: string; fields: AccountField[] };
   paymentSchemes: PaymentScheme[];
   /** What a customer paying another bank can pick, first the default; older BFFs leave it out. */
@@ -71,12 +75,21 @@ export const currencySymbol = () =>
   new Intl.NumberFormat(current.locale, { style: 'currency', currency: current.currency })
     .formatToParts(0).find((p) => p.type === 'currency')?.value ?? current.currency;
 
-/** Money in the market's currency and language: "£1,234.50" in the UK. */
-export const money = (v: string | number | null | undefined, digits?: number) =>
-  v == null ? '—' : new Intl.NumberFormat(current.locale, {
+/** Money in the market's currency and language: "£1,234.50" in the UK, "$ 1.234" for Colombian pesos (shown whole). */
+export const money = (v: string | number | null | undefined, digits?: number) => {
+  const d = digits ?? (current.displayDecimals === 0 ? 0 : undefined);
+  return v == null ? '—' : new Intl.NumberFormat(current.locale, {
     style: 'currency', currency: current.currency,
-    ...(digits === undefined ? {} : { minimumFractionDigits: digits, maximumFractionDigits: digits }),
+    ...(d === undefined ? {} : { minimumFractionDigits: d, maximumFractionDigits: d }),
   }).format(Number(v));
+};
+
+/**
+ * Demo amounts (the demo bar, sample merchants): written in pounds and scaled to the market's currency so they look
+ * ordinary there (£20 is about US$25, J$4,000, AED 90, COP 100,000). Two-decimal strings, as the APIs take them.
+ */
+const DEMO_SCALE: Record<string, number> = { GBP: 1, USD: 1, JMD: 200, AED: 5, COP: 5000 };
+export const demoAmount = (pounds: number) => (pounds * (DEMO_SCALE[current.currency] ?? 1)).toFixed(2);
 
 /** Whole amounts without pence ("£20", "£10,000"), others with them: for copy such as fees and thresholds. */
 export const moneyShort = (v: string | number) => money(v, Number(v) % 1 === 0 ? 0 : 2);

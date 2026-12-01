@@ -35,6 +35,9 @@ public class MarketController {
         m.put("currency", pack.currency().getCurrencyCode());
         m.put("locale", pack.locale().toLanguageTag());
         m.put("zone", pack.zone().getId());
+        // The languages the customer screens offer (first is the default) and the decimals money is shown with.
+        m.put("languages", pack.languages().stream().map(java.util.Locale::toLanguageTag).toList());
+        m.put("displayDecimals", pack.displayDecimals());
         AccountIdentifierScheme ids = pack.accountIdentifiers();
         m.put("accountIdentifier", Map.of("scheme", ids.scheme(), "fields", ids.fields().stream().map(f -> {
             Map<String, Object> field = new LinkedHashMap<>();

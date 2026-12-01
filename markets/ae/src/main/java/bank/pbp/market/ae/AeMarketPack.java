@@ -111,6 +111,12 @@ public final class AeMarketPack implements MarketPack {
         return Locale.forLanguageTag("en-AE");
     }
 
+    /** English first, Arabic beside it (open question 4 in the design: Arabic as the default is the bank's call). */
+    @Override
+    public List<Locale> languages() {
+        return List.of(Locale.forLanguageTag("en-AE"), Locale.forLanguageTag("ar-AE"));
+    }
+
     @Override
     public BusinessCalendar calendar() {
         return calendar;

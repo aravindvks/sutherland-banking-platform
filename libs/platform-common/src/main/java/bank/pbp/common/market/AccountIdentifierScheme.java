@@ -33,6 +33,14 @@ public interface AccountIdentifierScheme {
     }
 
     /**
+     * How one of this bank's own accounts is written in the market, given the bank's code and the core's account
+     * number: what a customer tells others so they can be paid. Empty where the pack does not say.
+     */
+    default java.util.Optional<AccountIdentifier> ownAccount(String bankCode, String accountNumber) {
+        return java.util.Optional.empty();
+    }
+
+    /**
      * One field of an account identifier.
      *
      * @param name    key in {@link AccountIdentifier#fields()}

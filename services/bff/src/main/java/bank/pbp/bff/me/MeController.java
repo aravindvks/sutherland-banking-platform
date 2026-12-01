@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,14 +26,32 @@ public class MeController {
     private final RestClient essence;
     private final ObjectMapper mapper;
     private final Caller caller;
+    private final bank.pbp.common.market.MarketPack market;
+    private final String bankCode;
 
     public MeController(RestClient.Builder builder, ObjectMapper mapper, Caller caller,
                         @Value("${pbp.services.mapping-url}") String mappingUrl,
-                        @Value("${pbp.services.essence-adapter-url}") String essenceUrl) {
+                        @Value("${pbp.services.essence-adapter-url}") String essenceUrl,
+                        bank.pbp.common.market.MarketPack market,
+                        @Value("${pbp.bank.code:${pbp.bank.sort-code}}") String bankCode) {
+        this.market = market;
+        this.bankCode = bankCode;
         this.mapping = builder.clone().baseUrl(mappingUrl).build();
         this.essence = builder.clone().baseUrl(essenceUrl).build();
         this.mapper = mapper;
         this.caller = caller;
+    }
+
+    /**
+     * The customer's account as the market writes it, for others to pay it (routing number, IBAN and so on). Outside
+     * the UK only: UK screens keep showing the sort code and account number from the core, as before.
+     */
+    Optional<Map<String, Object>> ownAccount(String accountNumber) {
+        if (bank.pbp.common.market.AccountIdentifier.ORIGINAL_SHAPE_SCHEME.equals(market.accountIdentifiers().scheme())
+                || accountNumber == null || "null".equals(accountNumber)) {
+            return Optional.empty();
+        }
+        return market.accountIdentifiers().ownAccount(bankCode, accountNumber).map(id -> id.toJson());
     }
 
     @GetMapping("/v1/me")
@@ -57,6 +76,7 @@ public class MeController {
                     account.put("name", ref.path("metadata").path("name").asText(null));
                     account.put("sortCode", ref.path("metadata").path("sortCode").asText(null));
                     account.put("accountNumber", ref.path("metadata").path("accountNumber").asText(null));
+                    ownAccount(String.valueOf(account.get("accountNumber"))).ifPresent(id -> account.put("identifier", id));
                     try {
                         JsonNode balance = essence.get().uri("/v1/accounts/{id}/balance", accountId)
                                 .retrieve().body(JsonNode.class);

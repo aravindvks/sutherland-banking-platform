@@ -27,6 +27,7 @@ case "$MARKET" in
     GOOD='{"scheme":"US_ABA","fields":{"routingNumber":"021000021","accountNumber":"000123456789","accountType":"CHECKING"}}'
     BAD='{"scheme":"US_ABA","fields":{"routingNumber":"021000022","accountNumber":"000123456789","accountType":"CHECKING"}}'
     TRIES="RTP:-:COMPLETED ACH:ACH:COMPLETED WIRE:WIRE:COMPLETED|QUEUED"
+    LANGS='"en-US"'; DECIMALS=2
     OWN_BANK=026009593; INBOUND=RTP; KYC=US_CIP_INDIVIDUAL; MISSING=taxId
     ID='{"taxId":"123-45-6789","dateOfBirth":"1990-04-01","addressLine1":"1 Main St","city":"Albany","state":"NY","zipCode":"12207"}'
     ID_BAD='{"dateOfBirth":"1990-04-01","addressLine1":"1 Main St","city":"Albany","state":"NY","zipCode":"12207"}'
@@ -36,6 +37,7 @@ case "$MARKET" in
     GOOD='{"scheme":"JM_ACCOUNT","fields":{"bankCode":"12","branchCode":"10101","accountNumber":"123456789"}}'
     BAD='{"scheme":"JM_ACCOUNT","fields":{"bankCode":"12","branchCode":"10101","accountNumber":"12"}}'
     TRIES="ACH:-:COMPLETED RTGS:RTGS:COMPLETED|QUEUED"
+    LANGS='"en-JM"'; DECIMALS=2
     OWN_BANK=77; INBOUND=ACH; KYC=JM_KYC_INDIVIDUAL; MISSING=trn
     ID='{"trn":"123-456-789","idType":"PASSPORT","idNumber":"A1234567","dateOfBirth":"1990-04-01"}'
     ID_BAD='{"idType":"PASSPORT","idNumber":"A1234567","dateOfBirth":"1990-04-01"}'
@@ -45,6 +47,7 @@ case "$MARKET" in
     GOOD='{"scheme":"IBAN","fields":{"iban":"AE420260001015333439101"}}'
     BAD='{"scheme":"IBAN","fields":{"iban":"AE430260001015333439101"}}'
     TRIES="AANI:-:COMPLETED UAEFTS:UAEFTS:COMPLETED|QUEUED"
+    LANGS='"en-AE","ar-AE"'; DECIMALS=2
     OWN_BANK=033; INBOUND=AANI; KYC=AE_KYC_INDIVIDUAL; MISSING=emiratesId
     ID='{"emiratesId":"784-1990-1234567-1","dateOfBirth":"1990-04-01"}'
     ID_BAD='{"dateOfBirth":"1990-04-01"}'
@@ -54,6 +57,7 @@ case "$MARKET" in
     GOOD='{"scheme":"CO_ACCOUNT","fields":{"bankCode":"1007","accountNumber":"123456789","accountType":"SAVINGS"}}'
     BAD='{"scheme":"CO_ACCOUNT","fields":{"bankCode":"1007","accountNumber":"123456789","accountType":"AHORROS"}}'
     TRIES="BREB:-:COMPLETED ACH:ACH:COMPLETED CUD:CUD:COMPLETED|QUEUED"
+    LANGS='"es-CO","en-US"'; DECIMALS=0
     OWN_BANK=1001; INBOUND=BREB; KYC=CO_KYC_INDIVIDUAL; MISSING=documentNumber
     ID='{"documentType":"CC","documentNumber":"1023456789","dateOfBirth":"1990-04-01"}'
     ID_BAD='{"documentType":"CC","dateOfBirth":"1990-04-01"}'
@@ -71,6 +75,9 @@ m=$(curl -sf "$BFF/v1/market" -H "$PRIYA_H")
 # Scheme codes are also "code" fields (upper case), so look for the market's own entries rather than the first one.
 echo "$m" | grep -q "\"code\":\"$MARKET\"" && echo "$m" | grep -q "\"currency\":\"$CUR\"" \
   && pass "GET /v1/market: $MARKET, $CUR" || fail "Expected $MARKET and $CUR, got $m"
+echo "$m" | grep -q "\"languages\":\[$LANGS\]" && echo "$m" | grep -q "\"displayDecimals\":$DECIMALS" \
+  && pass "Screens in $(echo "$LANGS" | tr -d '"'), money shown with $DECIMALS decimals" \
+  || fail "Expected languages [$LANGS] and $DECIMALS decimals, got $m"
 echo "$m" | grep -q '"nameCheck"' && fail "The $MARKET pack has no name check, but /v1/market lists one" \
   || pass "No payee name check in this market"
 
@@ -162,6 +169,17 @@ got=$(echo "$info" | sed 's/.*"identityFields":\[\([^]]*\)\].*/\1/' | tr -d '"')
 echo "$info" | grep -q "\"workflowCode\":\"$KYC\"" && [ "$got" = "$want" ] \
   && pass "Customer $NEW onboarded; Atfinity case $CASE ran $KYC with fields $got" \
   || fail "Expected workflow $KYC with fields $want, got: $info"
+
+step "The new customer's account in the market's format, for others to pay"
+ACC_NO=$(echo "$st" | field accountNumber)
+echo "$st" | grep -q '"identifier":{"scheme":"[A-Z_]*","fields":{' && echo "$st" | grep -q "$OWN_BANK" \
+  && pass "Onboarding result gives the account as $(echo "$st" | grep -o '"identifier":{[^}]*}}')" \
+  || fail "Expected the account in the market's format with bank $OWN_BANK, got $st"
+if [ "$AUTH" = 1 ]; then NEW_H="$ASHA_H0"; else NEW_H="X-Customer-Id: $NEW"; fi
+me=$(curl -sf "$BFF/v1/me" -H "$NEW_H")
+echo "$me" | grep -q '"identifier":{' && echo "$me" | grep -q "$ACC_NO" \
+  && pass "Home screen data gives the same account: $(echo "$me" | grep -o '"identifier":{[^}]*}}')" \
+  || fail "Expected /v1/me to carry the account in the market's format, got $(echo "$me" | head -c 600)"
 
 echo
 echo "All checks passed ($MARKET market)."

@@ -98,4 +98,14 @@ class UsMarketPackTest {
             assertThat(id.workflow("INDIVIDUAL")).isEqualTo("US_CIP_INDIVIDUAL");
         });
     }
+
+    @Test
+    void englishOnlyAndOwnRoutingNumber() {
+        context.run(c -> {
+            MarketPack us = c.getBean(MarketPack.class);
+            assertThat(us.languages()).extracting(java.util.Locale::toLanguageTag).containsExactly("en-US");
+            assertThat(us.accountIdentifiers().ownAccount("026009593", "41550198").orElseThrow().fields())
+                    .containsEntry("routingNumber", "026009593").containsEntry("accountType", "CHECKING");
+        });
+    }
 }

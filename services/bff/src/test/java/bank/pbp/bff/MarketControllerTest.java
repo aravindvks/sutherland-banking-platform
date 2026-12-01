@@ -21,6 +21,7 @@ class MarketControllerTest {
     void currencyLanguageAndTime() {
         assertThat(uk).containsEntry("code", "uk").containsEntry("currency", "GBP")
                 .containsEntry("locale", "en-GB").containsEntry("zone", "Europe/London");
+        assertThat(uk).containsEntry("languages", List.of("en-GB")).containsEntry("displayDecimals", 2);
     }
 
     @Test

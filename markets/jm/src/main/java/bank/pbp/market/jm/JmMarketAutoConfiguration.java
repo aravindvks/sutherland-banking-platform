@@ -39,11 +39,12 @@ public class JmMarketAutoConfiguration {
             @Value("${pbp.credit.daily-limit:750000.00}") BigDecimal dailyCardSpend,
             @Value("${pbp.market.jm.bank-code-pattern:}") String bankPattern,
             @Value("${pbp.market.jm.branch-code-pattern:}") String branchPattern,
-            @Value("${pbp.market.jm.account-number-pattern:}") String accountPattern) {
+            @Value("${pbp.market.jm.account-number-pattern:}") String accountPattern,
+            @Value("${pbp.market.jm.own-branch:1}") String ownBranch) {
         return new JmMarketPack(singleLimit, reviewThreshold, achThreshold, rtgsLimit, rtgsFee,
                 LocalTime.parse(rtgsOpens), LocalTime.parse(rtgsCutOff), JmMarketPack.parseHolidays(holidays),
                 dailyCardSpend, new JmAccountScheme(or(bankPattern, BANK_PATTERN), or(branchPattern, BRANCH_PATTERN),
-                        or(accountPattern, ACCOUNT_PATTERN)));
+                        or(accountPattern, ACCOUNT_PATTERN), ownBranch));
     }
 
     // Provisional formats, kept out of the @Value defaults because their braces would read as placeholder syntax.
