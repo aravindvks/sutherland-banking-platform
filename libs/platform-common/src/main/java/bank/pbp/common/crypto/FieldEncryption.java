@@ -18,4 +18,14 @@ public final class FieldEncryption {
     public Optional<FieldCipher> cipher() {
         return Optional.ofNullable(cipher);
     }
+
+    /**
+     * Counts a sign-up the platform refused because identity could not be encrypted or decrypted:
+     * {@code pbp_identity_encryption_failures_total{reason}}, with reason {@code key_missing} (no keys configured)
+     * or {@code decrypt_failed} (wrong key, tampered or clear value). Any of these stops onboarding outside the UK,
+     * so alerts.yml pages on it (IdentityEncryptionFailing). The value itself is never recorded.
+     */
+    public static void failure(String reason) {
+        io.micrometer.core.instrument.Metrics.counter("pbp.identity.encryption.failures", "reason", reason).increment();
+    }
 }

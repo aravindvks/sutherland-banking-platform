@@ -37,6 +37,11 @@ public class ObservabilityDefaults implements EnvironmentPostProcessor {
         p.put("management.opentelemetry.resource-attributes.deployment.environment",
                 env.getProperty("PBP_ENV", "local"));
         p.put("management.metrics.tags.application", "${spring.application.name:unknown}");
+        // Every metric and trace says which market's bank it came from, so dashboards and alerts shared by several
+        // banks can tell them apart (docs/design/market-packs.md). The UK's value is "uk".
+        String market = env.getProperty("PBP_MARKET", "uk").trim().toLowerCase();
+        p.put("management.metrics.tags.market", market.isEmpty() ? "uk" : market);
+        p.put("management.opentelemetry.resource-attributes.pbp.market", market.isEmpty() ? "uk" : market);
         for (String timer : new String[] {"http.server.requests", "http.client.requests",
                 "spring.kafka.listener", "pbp.ehi.decision", "pbp.events.delivery", "pbp.payment.completion"}) {
             p.put("management.metrics.distribution.percentiles-histogram." + timer, "true");

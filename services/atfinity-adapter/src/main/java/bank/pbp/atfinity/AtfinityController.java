@@ -60,12 +60,15 @@ public class AtfinityController {
         // nowhere else. Values in clear are refused, so a missed encryption step cannot slip through unnoticed.
         java.util.Map<String, String> identity = null;
         if (req.identity() != null && !req.identity().isEmpty()) {
-            bank.pbp.common.crypto.FieldCipher cipher = fieldEncryption.cipher().orElseThrow(() ->
-                    new bank.pbp.common.error.PbpException("GEN-UNAVAIL-001", 503, "Service unavailable",
-                            "Identity fields need field encryption keys (PBP_FIELD_ENCRYPTION_KEYS)"));
+            bank.pbp.common.crypto.FieldCipher cipher = fieldEncryption.cipher().orElseThrow(() -> {
+                bank.pbp.common.crypto.FieldEncryption.failure("key_missing");
+                return new bank.pbp.common.error.PbpException("GEN-UNAVAIL-001", 503, "Service unavailable",
+                        "Identity fields need field encryption keys (PBP_FIELD_ENCRYPTION_KEYS)");
+            });
             try {
                 identity = cipher.decryptValues(req.identity());
             } catch (IllegalArgumentException e) {
+                bank.pbp.common.crypto.FieldEncryption.failure("decrypt_failed");
                 throw new bank.pbp.common.error.PbpException("GEN-VALID-001", 400, "Request is not valid",
                         "identity." + e.getMessage());
             }

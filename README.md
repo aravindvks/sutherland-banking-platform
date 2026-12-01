@@ -110,6 +110,23 @@ Infrastructure only, for running services from the IDE: `make infra`.
 | PostgreSQL | localhost:5432, db `pbp`, user/password `pbp` |
 | Kafka | localhost:9092 |
 
+## Observability outside the UK
+
+- **Market label:** every metric carries `market` (`uk`, `us`, `jm`, `ae`, `co`) and every trace the resource
+  attribute `pbp.market`, so dashboards and alerts shared by several banks can tell them apart.
+- **Scheme hours:** `pbp_scheme_window_open{scheme,instant}` is 1 while a scheme is open and 0 while closed,
+  from the market pack's hours and calendar (bank holidays included).
+- **Alerts for the markets' schemes** (group `payments-any-market`): `InstantSchemePaymentStuck` (5 minutes),
+  `SchemePaymentStuck` for schemes with hours (1 hour), and `SchemeQueuedWhileWindowOpen`. The UK's own payment
+  alerts are unchanged, and the UK's schemes are excluded from these so nothing pages twice.
+- **Identity encryption:** `pbp_identity_encryption_failures_total{reason}` counts sign-ups refused for a missing
+  key or a failed decryption (for example keys that differ between the BFF and the Atfinity adapter). The
+  `IdentityEncryptionFailing` alert pages on any.
+- **Proof in CI:** each market's test bank finds its scheme payment as one trace (BFF, orchestrator, Essence
+  adapter), its QUEUED and COMPLETED transitions in Prometheus with its market label, the scheme's window gauge,
+  and its log lines in Loki. `scripts/check-logs.sh` fails the run if any log holds a card number (any service) or
+  the test's identity number (the bank's own services); every UK bank runs the card-number scan too.
+
 ## Workflows in flight survive a deploy (replay test)
 
 A payment, onboarding, schedule or credit card statement already running in Temporal must keep working when new
