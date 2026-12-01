@@ -72,7 +72,7 @@ class OnboardingWorkflowTest {
         OnboardingWorkflow wf = env.getWorkflowClient().newWorkflowStub(OnboardingWorkflow.class,
                 WorkflowOptions.newBuilder().setTaskQueue(TaskQueues.ONBOARDING).setWorkflowId("onboarding-" + id).build());
         OnboardingCommand cmd = new OnboardingCommand(id, "COR-ONB-TEST", "INDIVIDUAL", "Test Person",
-                "test@example.com", issueDebitCard);
+                "test@example.com", issueDebitCard, null);
         CompletableFuture<OnboardingStatus> result = WorkflowClient.execute(wf::run, cmd);
         env.sleep(Duration.ofSeconds(1));
         wf.kycOutcome("approved", "LOW");

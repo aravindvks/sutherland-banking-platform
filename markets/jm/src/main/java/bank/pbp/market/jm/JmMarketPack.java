@@ -3,6 +3,7 @@ package bank.pbp.market.jm;
 import bank.pbp.common.market.AccountIdentifierScheme;
 import bank.pbp.common.market.BusinessCalendar;
 import bank.pbp.common.market.DirectDebitScheme;
+import bank.pbp.common.market.IdentityProfile;
 import bank.pbp.common.market.Limits;
 import bank.pbp.common.market.MarketPack;
 import bank.pbp.common.market.NameCheck;
@@ -139,5 +140,28 @@ public final class JmMarketPack implements MarketPack {
     @Override
     public Optional<DirectDebitScheme> directDebits() {
         return Optional.empty();
+    }
+
+    /**
+     * A person: Taxpayer Registration Number (TRN), a government photo ID and date of birth. A business: its TRN and
+     * Companies Office of Jamaica registration number. Workflow codes are this platform's names for the bank's
+     * Atfinity workflows, to confirm when they are set up.
+     */
+    @Override
+    public IdentityProfile identity() {
+        IdentityProfile.Field trn = new IdentityProfile.Field("trn", "TRN", "\\d{3}-?\\d{3}-?\\d{3}", "must be 9 digits",
+                true);
+        return new IdentityProfile(
+                List.of(trn,
+                        new IdentityProfile.Field("idType", "Photo ID", "PASSPORT|DRIVERS_LICENCE|VOTER_ID",
+                                "must be PASSPORT, DRIVERS_LICENCE or VOTER_ID", false),
+                        new IdentityProfile.Field("idNumber", "Photo ID number", "[A-Za-z0-9]{5,20}",
+                                "must be 5 to 20 letters or digits", true),
+                        new IdentityProfile.Field("dateOfBirth", "Date of birth", "\\d{4}-\\d{2}-\\d{2}",
+                                "must be a date (YYYY-MM-DD)", false)),
+                List.of(trn,
+                        new IdentityProfile.Field("companyNumber", "Companies Office registration number", "\\d{1,10}",
+                                "must be up to 10 digits", false)),
+                "JM_KYC_INDIVIDUAL", "JM_KYB_BUSINESS");
     }
 }

@@ -27,9 +27,15 @@ public class SimulatorAtfinityGateway implements AtfinityGateway {
     }
 
     @Override
-    public KycCase openCase(String customerId, String subjectName, String workflowCode) {
-        Map<String, Object> body = Map.of("workflowCode", workflowCode,
-                "subject", Map.of("name", subjectName, "externalRef", customerId));
+    public KycCase openCase(String customerId, String subjectName, String workflowCode,
+                            java.util.Map<String, String> identity) {
+        Map<String, Object> subject = new java.util.LinkedHashMap<>();
+        subject.put("name", subjectName);
+        subject.put("externalRef", customerId);
+        if (identity != null && !identity.isEmpty()) {
+            subject.put("identity", identity);
+        }
+        Map<String, Object> body = Map.of("workflowCode", workflowCode, "subject", subject);
         Map<String, Object> r = VendorErrors.call("atfinity", "cases.create", () -> atfinity.post()
                 .uri("/cases")
                 .body(body)

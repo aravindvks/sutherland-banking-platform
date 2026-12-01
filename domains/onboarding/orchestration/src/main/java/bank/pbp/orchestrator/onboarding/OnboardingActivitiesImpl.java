@@ -35,12 +35,15 @@ public class OnboardingActivitiesImpl implements OnboardingActivities {
     private final RestClient atfinity;
     private final RestClient essence;
     private final RestClient thredd;
+    private final bank.pbp.common.market.MarketPack market;
 
     public OnboardingActivitiesImpl(JdbcClient jdbc, EventPublisher events,
                                     @Qualifier("mappingClient") RestClient mapping,
                                     @Qualifier("atfinityClient") RestClient atfinity,
                                     @Qualifier("essenceClient") RestClient essence,
-                                    @Qualifier("threddClient") RestClient thredd) {
+                                    @Qualifier("threddClient") RestClient thredd,
+                                    bank.pbp.common.market.MarketPack market) {
+        this.market = market;
         this.jdbc = jdbc;
         this.events = events;
         this.mapping = mapping;
@@ -77,9 +80,18 @@ public class OnboardingActivitiesImpl implements OnboardingActivities {
     @Override
     public String openKycCase(OnboardingCommand c, String customerId) {
         return withCorrelation(c.correlationId(), () -> {
-            String workflow = "BUSINESS".equals(c.customerType()) ? "BUSINESS_KYB_STANDARD" : "RETAIL_KYC_STANDARD";
+            // The market's Atfinity workflow (RETAIL_KYC_STANDARD or BUSINESS_KYB_STANDARD in the UK, as before), with the
+            // market's sign-up fields for Atfinity to check. The bank keeps none of them.
+            String workflow = market.identity().workflow(c.customerType());
+            Map<String, Object> body = new java.util.LinkedHashMap<>();
+            body.put("customerId", customerId);
+            body.put("subjectName", c.name());
+            body.put("workflowCode", workflow);
+            if (c.identity() != null && !c.identity().isEmpty()) {
+                body.put("identity", c.identity());
+            }
             JsonNode kycCase = call("atfinity.cases.create", () -> atfinity.post().uri("/v1/kyc/cases")
-                    .body(Map.of("customerId", customerId, "subjectName", c.name(), "workflowCode", workflow))
+                    .body(body)
                     .retrieve().body(JsonNode.class));
             String caseId = kycCase.path("caseId").asText();
             link(customerId, "ATFINITY", "KYC_CASE", caseId, null, Map.of("workflowCode", workflow));

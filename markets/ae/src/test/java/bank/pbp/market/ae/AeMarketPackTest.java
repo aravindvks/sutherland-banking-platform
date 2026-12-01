@@ -54,4 +54,17 @@ class AeMarketPackTest {
                 LocalTime.of(8, 0), LocalTime.of(16, 0), Set.of(), new BigDecimal("20000.00"), Set.of()))
                 .hasMessageContaining("AED 50,000");
     }
+
+    @Test
+    void emiratesIdAndTradeLicence() {
+        context.run(c -> {
+            var id = c.getBean(MarketPack.class).identity();
+            assertThat(id.problems("INDIVIDUAL", java.util.Map.of("emiratesId", "784-1990-1234567-1",
+                    "dateOfBirth", "1990-04-01"))).isEmpty();
+            assertThat(id.problems("INDIVIDUAL", java.util.Map.of("emiratesId", "123-1990-1234567-1",
+                    "dateOfBirth", "1990-04-01"))).containsOnlyKeys("emiratesId");
+            assertThat(id.problems("BUSINESS", java.util.Map.of("tradeLicence", "CN-1234567"))).isEmpty();
+            assertThat(id.workflow("INDIVIDUAL")).isEqualTo("AE_KYC_INDIVIDUAL");
+        });
+    }
 }

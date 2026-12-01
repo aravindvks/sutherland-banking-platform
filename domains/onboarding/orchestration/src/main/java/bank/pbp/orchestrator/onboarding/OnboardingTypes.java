@@ -7,14 +7,23 @@ public final class OnboardingTypes {
     }
 
     /**
+     * {@code identity}: the market's sign-up fields (MarketPack.identity(); none in the UK), passed to Atfinity and kept
+     * nowhere else by the bank. Last, so sagas started before it existed replay unchanged.
      * {@code issueDebitCard}: whether this bank runs the debit cards module (set when the saga starts, so a running
      * saga never changes its mind). Null on commands from before the switch existed, which means issue a card.
      */
     public record OnboardingCommand(String onboardingId, String correlationId, String customerType, String name,
-                                    String email, Boolean issueDebitCard) {
+                                    String email, Boolean issueDebitCard, java.util.Map<String, String> identity) {
 
         public boolean wantsDebitCard() {
             return !Boolean.FALSE.equals(issueDebitCard);
+        }
+
+        /** Identity numbers are never printed (records print every component by default). */
+        @Override
+        public String toString() {
+            return "OnboardingCommand[onboardingId=" + onboardingId + ", customerType=" + customerType
+                    + ", identity=" + (identity == null ? "none" : identity.keySet()) + "]";
         }
     }
 

@@ -45,10 +45,13 @@ public class OnboardingController {
     private final RestClient orchestrator;
     private final Caller caller;
     private final JdbcClient jdbc;
+    private final bank.pbp.common.market.MarketPack market;
 
     public OnboardingController(IdempotencyStore idempotency, EventPublisher events, Caller caller, JdbcClient jdbc,
                                 RestClient.Builder builder,
-                                @Value("${pbp.services.orchestrator-url}") String orchestratorUrl) {
+                                @Value("${pbp.services.orchestrator-url}") String orchestratorUrl,
+                                bank.pbp.common.market.MarketPack market) {
+        this.market = market;
         this.idempotency = idempotency;
         this.events = events;
         this.caller = caller;
@@ -60,6 +63,13 @@ public class OnboardingController {
     public ResponseEntity<Map<String, Object>> start(@Valid @RequestBody SignUp request,
                                                      @RequestHeader("Idempotency-Key") UUID idempotencyKey,
                                                      HttpServletRequest http) {
+        // The market's sign-up fields (none in the UK); messages name the field, never the value.
+        Map<String, String> problems = market.identity().problems(request.customerType(), request.identity());
+        if (!problems.isEmpty()) {
+            Map.Entry<String, String> first = problems.entrySet().iterator().next();
+            throw new bank.pbp.common.error.PbpException("GEN-VALID-001", 400, "Request is not valid",
+                    "identity." + first.getKey() + " " + first.getValue());
+        }
         String username = caller.username(http);
         String correlationId = Ids.newCorrelationId(JourneyType.ONB);
         Correlation.set(correlationId);
@@ -75,6 +85,10 @@ public class OnboardingController {
             data.put("customerType", request.customerType());
             data.put("name", request.name());
             data.put("email", request.email());
+            if (request.identity() != null && !request.identity().isEmpty()) {
+                // Outside the UK: the identity Atfinity checks (docs/design/market-packs.md, 4.5). Not logged.
+                data.put("identity", request.identity());
+            }
             if (caller.authEnabled()) {
                 jdbc.sql("INSERT INTO onboarding_owner (onboarding_id, username) VALUES (CAST(:id AS uuid), :u)")
                         .param("id", String.valueOf(r.get("onboardingId"))).param("u", username).update();
@@ -104,8 +118,22 @@ public class OnboardingController {
         return status;
     }
 
+    /**
+     * @param identity the market's sign-up fields ({@code MarketPack.identity()}); none in the UK. Left out of the
+     *                 request's JSON when absent, so UK requests hash for idempotency exactly as before.
+     */
     public record SignUp(@NotBlank @Pattern(regexp = "INDIVIDUAL|BUSINESS") String customerType,
                          @NotBlank @Size(max = 140) String name,
-                         @NotBlank @Email String email) {
+                         @NotBlank @Email String email,
+                         @com.fasterxml.jackson.annotation.JsonInclude(
+                                 com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                         Map<String, String> identity) {
+
+        /** Identity numbers are never printed (records print every component by default). */
+        @Override
+        public String toString() {
+            return "SignUp[customerType=" + customerType + ", name=" + name + ", email=" + email + ", identity="
+                    + (identity == null ? "none" : identity.keySet()) + "]";
+        }
     }
 }

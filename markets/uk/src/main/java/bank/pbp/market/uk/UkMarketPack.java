@@ -3,6 +3,7 @@ package bank.pbp.market.uk;
 import bank.pbp.common.market.AccountIdentifierScheme;
 import bank.pbp.common.market.BusinessCalendar;
 import bank.pbp.common.market.DirectDebitScheme;
+import bank.pbp.common.market.IdentityProfile;
 import bank.pbp.common.market.Limits;
 import bank.pbp.common.market.MarketPack;
 import bank.pbp.common.market.NameCheck;
@@ -124,5 +125,11 @@ public final class UkMarketPack implements MarketPack {
     @Override
     public Optional<DirectDebitScheme> directDebits() {
         return Optional.of(new DirectDebitScheme("Bacs Direct Debit", "Service user number", "Direct Debit Guarantee"));
+    }
+
+    /** Sign-up asks for name and e-mail only, as it always has; Atfinity's standard UK workflows check the rest. */
+    @Override
+    public IdentityProfile identity() {
+        return IdentityProfile.nameAndEmailOnly("RETAIL_KYC_STANDARD", "BUSINESS_KYB_STANDARD");
     }
 }

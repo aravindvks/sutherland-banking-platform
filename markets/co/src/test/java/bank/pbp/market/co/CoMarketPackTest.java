@@ -57,4 +57,17 @@ class CoMarketPackTest {
                 Set.of(), new CoAccountScheme("\\d{3,4}", "\\d{6,20}")))
                 .hasMessageContaining("Bre-B's own maximum");
     }
+
+    @Test
+    void cedulaAndNit() {
+        context.run(c -> {
+            var id = c.getBean(MarketPack.class).identity();
+            assertThat(id.problems("INDIVIDUAL", java.util.Map.of("documentType", "CC", "documentNumber", "1023456789",
+                    "dateOfBirth", "1990-04-01"))).isEmpty();
+            assertThat(id.problems("BUSINESS", java.util.Map.of("nit", "900123456-7"))).isEmpty();
+            assertThat(id.problems("INDIVIDUAL", java.util.Map.of("documentType", "TI", "documentNumber", "1023456789",
+                    "dateOfBirth", "1990-04-01"))).containsOnlyKeys("documentType");
+            assertThat(id.workflow("BUSINESS")).isEqualTo("CO_KYB_BUSINESS");
+        });
+    }
 }

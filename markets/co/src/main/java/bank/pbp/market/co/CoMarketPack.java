@@ -3,6 +3,7 @@ package bank.pbp.market.co;
 import bank.pbp.common.market.AccountIdentifierScheme;
 import bank.pbp.common.market.BusinessCalendar;
 import bank.pbp.common.market.DirectDebitScheme;
+import bank.pbp.common.market.IdentityProfile;
 import bank.pbp.common.market.Limits;
 import bank.pbp.common.market.MarketPack;
 import bank.pbp.common.market.NameCheck;
@@ -155,5 +156,22 @@ public final class CoMarketPack implements MarketPack {
     @Override
     public Optional<DirectDebitScheme> directDebits() {
         return Optional.empty();
+    }
+
+    /**
+     * A person: cédula de ciudadanía (CC) or de extranjería (CE), its number and date of birth. A business: its NIT
+     * with the check digit; the chamber of commerce certificate is collected in Atfinity's KYB workflow. Workflow
+     * codes are this platform's names for the bank's Atfinity workflows, to confirm when they are set up.
+     */
+    @Override
+    public IdentityProfile identity() {
+        return new IdentityProfile(
+                List.of(new IdentityProfile.Field("documentType", "Document", "CC|CE", "must be CC or CE", false),
+                        new IdentityProfile.Field("documentNumber", "Document number", "\\d{6,10}",
+                                "must be 6 to 10 digits", true),
+                        new IdentityProfile.Field("dateOfBirth", "Date of birth", "\\d{4}-\\d{2}-\\d{2}",
+                                "must be a date (YYYY-MM-DD)", false)),
+                List.of(new IdentityProfile.Field("nit", "NIT", "\\d{9}-?\\d", "must be 9 digits and a check digit", true)),
+                "CO_KYC_INDIVIDUAL", "CO_KYB_BUSINESS");
     }
 }

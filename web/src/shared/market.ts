@@ -9,6 +9,8 @@ export type PaymentScheme = {
 
 export type AccountField = { name: string; label: string; pattern: string; hint: string; example?: string };
 
+export type IdentityField = { name: string; label: string; pattern: string; hint: string; sensitive: boolean };
+
 export type Market = {
   code: string;
   currency: string;
@@ -20,6 +22,8 @@ export type Market = {
   customerChoices?: PaymentScheme[];
   limits: { singlePayment: string; reviewThreshold: string; dailyCardSpend: string };
   nameCheck?: { name: string };
+  /** Sign-up fields beyond name and e-mail; none in the UK. Older BFFs leave it out. */
+  identity?: { individual: IdentityField[]; business: IdentityField[] };
   directDebits?: { name: string; originatorIdName: string; guarantee: string };
 };
 

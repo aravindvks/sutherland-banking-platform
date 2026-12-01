@@ -12,7 +12,7 @@ import java.util.Optional;
  * the pack instead of knowing which country it runs in.
  *
  * <p>Stage 1 of the design moves the UK's rules into the UK pack step by step without changing behaviour. This
- * interface grows with those steps: identity and reporting arrive with the code that uses them.
+ * interface grows with those steps: reporting arrives with the code that uses it.
  */
 public interface MarketPack {
 
@@ -59,6 +59,9 @@ public interface MarketPack {
 
     /** The market's payee name check (Confirmation of Payee in the UK), if it has one. */
     Optional<NameCheck> nameCheck();
+
+    /** What sign-up collects for a person or a business, and which Atfinity workflow checks it. */
+    IdentityProfile identity();
 
     /** The market's Direct Debit scheme (Bacs in the UK), if the pack supports one. */
     Optional<DirectDebitScheme> directDebits();

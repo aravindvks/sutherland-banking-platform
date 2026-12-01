@@ -3,6 +3,7 @@ package bank.pbp.market.ae;
 import bank.pbp.common.market.AccountIdentifierScheme;
 import bank.pbp.common.market.BusinessCalendar;
 import bank.pbp.common.market.DirectDebitScheme;
+import bank.pbp.common.market.IdentityProfile;
 import bank.pbp.common.market.Limits;
 import bank.pbp.common.market.MarketPack;
 import bank.pbp.common.market.NameCheck;
@@ -148,5 +149,22 @@ public final class AeMarketPack implements MarketPack {
     @Override
     public Optional<DirectDebitScheme> directDebits() {
         return Optional.of(new DirectDebitScheme("UAE Direct Debit System (UAEDDS)", "Originator ID", ""));
+    }
+
+    /**
+     * A person: Emirates ID (15 digits starting 784) and date of birth; UAE Pass, where the bank offers it, fills
+     * these in. A business: its trade licence number. Workflow codes are this platform's names for the bank's
+     * Atfinity workflows, to confirm when they are set up.
+     */
+    @Override
+    public IdentityProfile identity() {
+        return new IdentityProfile(
+                List.of(new IdentityProfile.Field("emiratesId", "Emirates ID", "784-?\\d{4}-?\\d{7}-?\\d",
+                                "must be 15 digits starting 784", true),
+                        new IdentityProfile.Field("dateOfBirth", "Date of birth", "\\d{4}-\\d{2}-\\d{2}",
+                                "must be a date (YYYY-MM-DD)", false)),
+                List.of(new IdentityProfile.Field("tradeLicence", "Trade licence number", "[A-Za-z0-9/-]{3,30}",
+                        "must be 3 to 30 letters, digits, - or /", false)),
+                "AE_KYC_INDIVIDUAL", "AE_KYB_BUSINESS");
     }
 }

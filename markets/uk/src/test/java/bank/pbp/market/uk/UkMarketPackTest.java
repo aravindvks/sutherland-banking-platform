@@ -89,4 +89,15 @@ class UkMarketPackTest {
         assertThat(UkMarketPack.parseHolidays("")).isEmpty();
         assertThat(UkMarketPack.parseHolidays(" 2026-12-25 ,,2026-12-28")).hasSize(2);
     }
+
+    @Test
+    void signUpAsksForNameAndEmailOnlyAsBefore() {
+        context.run(c -> {
+            MarketPack uk = c.getBean(MarketPack.class);
+            assertThat(uk.identity().individual()).isEmpty();
+            assertThat(uk.identity().business()).isEmpty();
+            assertThat(uk.identity().workflow("INDIVIDUAL")).isEqualTo("RETAIL_KYC_STANDARD");
+            assertThat(uk.identity().workflow("BUSINESS")).isEqualTo("BUSINESS_KYB_STANDARD");
+        });
+    }
 }
