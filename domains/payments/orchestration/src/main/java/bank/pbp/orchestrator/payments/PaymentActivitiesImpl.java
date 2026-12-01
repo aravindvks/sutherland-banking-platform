@@ -50,6 +50,8 @@ public class PaymentActivitiesImpl implements PaymentActivities {
     private final MarketPack market;
     private final PaymentScheme chaps;
     private final String currency;
+    /** Test banks only: schemes with hours are treated as closed, opening this long after each check. */
+    private java.time.Duration testOpensIn;
 
     public PaymentActivitiesImpl(JdbcClient jdbc, TransactionTemplate tx, EventPublisher events, ObjectMapper mapper,
                                  RestClient.Builder builder,
@@ -172,11 +174,43 @@ public class PaymentActivitiesImpl implements PaymentActivities {
         });
     }
 
+    /**
+     * Test banks only ({@code PBP_TEST_SCHEME_OPENS_IN}, e.g. {@code PT20S}): every scheme with opening hours is
+     * treated as closed and opening that long after the check, so CI sees a payment queued, released and settled
+     * at any time of day or week. Refused outside {@code PBP_ENV=local}, so it can never reach a real environment.
+     */
+    @org.springframework.beans.factory.annotation.Autowired
+    void setTestSchemeOpensIn(@Value("${pbp.payments.test-scheme-opens-in:}") String opensIn,
+                              @Value("${PBP_ENV:}") String env) {
+        if (opensIn == null || opensIn.isBlank()) {
+            return;
+        }
+        if (!env.isBlank() && !"local".equals(env)) {
+            throw new IllegalStateException("PBP_TEST_SCHEME_OPENS_IN is for test banks only (PBP_ENV=local), "
+                    + "not PBP_ENV=" + env + "; remove it");
+        }
+        this.testOpensIn = java.time.Duration.parse(opensIn);
+        org.slf4j.LoggerFactory.getLogger(PaymentActivitiesImpl.class).warn(
+                "payments.test-scheme-opens-in={}: schemes with hours are treated as closed (test bank only)", opensIn);
+    }
+
+    /** The test bank's closed window, or null when not set. */
+    private Window testWindow(Instant now) {
+        if (testOpensIn == null) {
+            return null;
+        }
+        return new Window(false, now.plus(testOpensIn).atZone(market.zone()).toOffsetDateTime().toString(),
+                testOpensIn.toMillis());
+    }
+
     @Override
     public Window chapsWindow() {
         Instant now = Instant.now();
         if (chaps == null) {
             return new Window(true, now.atZone(market.zone()).toOffsetDateTime().toString(), 0);
+        }
+        if (testWindow(now) != null) {
+            return testWindow(now);
         }
         Instant opens = chaps.window().nextOpening(now, market.zone(), market.calendar());
         return new Window(chaps.window().isOpen(now, market.zone(), market.calendar()),
@@ -190,6 +224,9 @@ public class PaymentActivitiesImpl implements PaymentActivities {
         PaymentScheme scheme = market.paymentScheme(schemeCode).orElse(null);
         if (scheme == null || scheme.window().always()) {
             return new Window(true, now.atZone(market.zone()).toOffsetDateTime().toString(), 0);
+        }
+        if (testWindow(now) != null) {
+            return testWindow(now);
         }
         Instant opens = scheme.window().nextOpening(now, market.zone(), market.calendar());
         return new Window(scheme.window().isOpen(now, market.zone(), market.calendar()),

@@ -36,6 +36,9 @@ pbp:
   bank:
     sort-code: ${BANK_SORT_CODE:200001}
   payments:
+    # Test banks only (PBP_ENV=local): schemes with hours are treated as closed, opening this long after each check,
+    # so CI sees queued payments released at any hour. Empty: real opening hours. Refused in any other environment.
+    test-scheme-opens-in: ${PBP_TEST_SCHEME_OPENS_IN:}
     # Single-payment limit in GBP for same-bank and Faster Payments.
     single-limit: 25000.00
     # Payments at or above this amount are HELD until a member of staff approves them.

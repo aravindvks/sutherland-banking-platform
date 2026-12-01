@@ -349,6 +349,12 @@ every module, and starts the stack on the simulators. `scripts/smoke-market.sh` 
 - a credit card is applied for, offered and opened; a tap on it is approved and a repayment completes;
 - a reconciliation run matches every payment and card settlement with Essence.
 
+**Opening hours in CI:** schemes with hours (CHAPS, WIRE, RTGS, UAEFTS, CUD) would otherwise only be seen
+QUEUED or COMPLETED depending on when CI runs. The market test banks and UK bank 1 set
+`PBP_TEST_SCHEME_OPENS_IN=PT20S`: each such scheme counts as closed and opens 20 seconds later, so every run sees
+the payment queue, be released when the scheme opens, and settle. The other UK banks keep real CHAPS hours. The
+setting is refused unless `PBP_ENV=local`, so no real environment can turn it on.
+
 The stack must run with the bank code the script expects: US `026009593`, Jamaica `77`, UAE `033`, Colombia
 `1001`.
 

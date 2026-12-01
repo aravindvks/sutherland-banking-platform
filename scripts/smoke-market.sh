@@ -98,13 +98,24 @@ for t in $TRIES; do
   step "A ${want} payment from the BFF to a final status"
   id=$(pay "{\"debtorAccount\":\"ACC-5501\",\"creditor\":{\"name\":\"Pat Lee\",\"account\":$GOOD},\"amount\":{\"value\":\"10.00\",\"currency\":\"$CUR\"},\"remittanceInfo\":\"Smoke $want\"$sch}")
   [ -n "$id" ] || fail "The BFF did not accept the $want payment"
-  p=$(wait_payment "$id" "$done_when|REJECTED|FAILED" 40)
+  if [ -n "${PBP_TEST_SCHEME_OPENS_IN:-}" ] && echo "$done_when" | grep -q QUEUED; then
+    # The test bank treats schemes with hours as closed for a few seconds: the payment must queue, then be
+    # released when the scheme opens and settle.
+    p=$(wait_payment "$id" "QUEUED|COMPLETED|REJECTED|FAILED" 40)
+    [ "$(pstatus "$id")" = QUEUED ] || fail "$want payment $id should queue while $want is closed, got: $(echo "$p" | head -c 900)"
+    p=$(wait_payment "$id" "COMPLETED|REJECTED|FAILED" 90)
+    echo "$p" | grep -q 'is closed; the payment will be sent when it opens' \
+      || fail "$want payment $id history does not show it queued: $(echo "$p" | head -c 900)"
+    done_when=COMPLETED
+  else
+    p=$(wait_payment "$id" "$done_when|REJECTED|FAILED" 40)
+  fi
   st=$(pstatus "$id")
   echo "$st" | grep -qE "^($done_when)$" || fail "$want payment $id ended $st: $(echo "$p" | head -c 900)"
   type=$(echo "$p" | field paymentType)
   [ "$type" = "$want" ] || fail "Expected scheme $want, the payment went by $type: $(echo "$p" | head -c 600)"
   echo "$p" | grep -q 'No payee name check in this market' || fail "The payment history does not show the name check skipped"
-  pass "$want payment $id is $st (scheme $type, name check skipped)"
+  pass "$want payment $id is $st (scheme $type, name check skipped$([ "$done_when" = COMPLETED ] && echo "$t" | grep -q QUEUED && echo ", queued until $want opened"))"
 done
 
 step "Same-bank payment: Priya pays Ravi by his $MARKET account details (no sort code)"
