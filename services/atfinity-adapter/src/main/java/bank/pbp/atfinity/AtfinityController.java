@@ -53,7 +53,7 @@ public class AtfinityController {
     @PostMapping("/v1/kyc/cases")
     @ResponseStatus(HttpStatus.CREATED)
     public AtfinityGateway.KycCase openCase(@Valid @RequestBody OpenCase req) {
-        return atfinity.openCase(req.customerId(), req.subjectName(), req.workflowCode());
+        return atfinity.openCase(req.customerId(), req.subjectName(), req.workflowCode(), req.identity());
     }
 
     @PostMapping("/hooks/atfinity")
@@ -91,8 +91,19 @@ public class AtfinityController {
         return Map.of("status", "RECEIVED");
     }
 
+    /**
+     * @param workflowCode the market's Atfinity workflow (RETAIL_KYC_STANDARD or BUSINESS_KYB_STANDARD in the UK)
+     * @param identity     the market's sign-up fields for Atfinity to check; none in the UK. Never logged.
+     */
     public record OpenCase(@NotBlank String customerId,
                            @NotBlank String subjectName,
-                           @NotBlank @Pattern(regexp = "RETAIL_KYC_STANDARD|BUSINESS_KYB_STANDARD") String workflowCode) {
+                           @NotBlank @Pattern(regexp = "[A-Z][A-Z0-9_]{2,59}") String workflowCode,
+                           java.util.Map<String, String> identity) {
+
+        @Override
+        public String toString() {
+            return "OpenCase[customerId=" + customerId + ", workflowCode=" + workflowCode + ", identity="
+                    + (identity == null ? "none" : identity.keySet()) + "]";
+        }
     }
 }

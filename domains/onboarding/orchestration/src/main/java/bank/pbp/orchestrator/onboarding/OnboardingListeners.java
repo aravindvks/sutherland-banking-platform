@@ -56,7 +56,7 @@ public class OnboardingListeners {
         }
         Map<String, Object> d = e.data();
         OnboardingCommand cmd = new OnboardingCommand(str(d.get("onboardingId")), e.correlationId(),
-                str(d.get("customerType")), str(d.get("name")), str(d.get("email")), debitCards);
+                str(d.get("customerType")), str(d.get("name")), str(d.get("email")), debitCards, identity(d.get("identity")));
         OnboardingWorkflow wf = temporal.newWorkflowStub(OnboardingWorkflow.class, WorkflowOptions.newBuilder()
                 .setTaskQueue(TaskQueues.ONBOARDING)
                 .setWorkflowId("onboarding-" + cmd.onboardingId())
@@ -131,6 +131,16 @@ public class OnboardingListeners {
         } catch (WorkflowNotFoundException e) {
             throw new PbpException("GEN-NOTFOUND-001", 404, "Not found", "No onboarding " + onboardingId);
         }
+    }
+
+    /** The sign-up identity as strings; null when the command has none (the UK). */
+    private static Map<String, String> identity(Object value) {
+        if (!(value instanceof Map<?, ?> m) || m.isEmpty()) {
+            return null;
+        }
+        Map<String, String> out = new java.util.LinkedHashMap<>();
+        m.forEach((k, v) -> out.put(String.valueOf(k), v == null ? null : String.valueOf(v)));
+        return out;
     }
 
     private static String str(Object o) {

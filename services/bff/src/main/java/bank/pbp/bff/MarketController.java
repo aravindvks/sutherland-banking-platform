@@ -53,6 +53,10 @@ public class MarketController {
                 "reviewThreshold", money(pack.limits().reviewThreshold()),
                 "dailyCardSpend", money(pack.limits().dailyCardSpend())));
         pack.nameCheck().ifPresent(n -> m.put("nameCheck", Map.of("name", n.name())));
+        // Sign-up fields beyond name and e-mail (none in the UK). Workflow codes stay internal.
+        m.put("identity", Map.of(
+                "individual", pack.identity().individual().stream().map(MarketController::identityField).toList(),
+                "business", pack.identity().business().stream().map(MarketController::identityField).toList()));
         pack.directDebits().ifPresent(d -> m.put("directDebits", Map.of("name", d.name(),
                 "originatorIdName", d.originatorIdName(), "guarantee", d.guarantee())));
         return Map.copyOf(m);
@@ -70,6 +74,16 @@ public class MarketController {
         }
         s.limit().ifPresent(l -> m.put("limit", money(l)));
         m.put("fee", money(s.fee()));
+        return m;
+    }
+
+    private static Map<String, Object> identityField(bank.pbp.common.market.IdentityProfile.Field f) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("name", f.name());
+        m.put("label", f.label());
+        m.put("pattern", f.pattern());
+        m.put("hint", f.hint());
+        m.put("sensitive", f.sensitive());
         return m;
     }
 

@@ -29,6 +29,8 @@ public class AtfinitySimulator {
     private final String webhookUrl;
     private final long delayMs;
     private final Map<String, String> customerByCase = new ConcurrentHashMap<>();
+    /** Per case: its workflow and the names (never the values) of the identity fields it was opened with. */
+    private final Map<String, Map<String, Object>> caseInfo = new ConcurrentHashMap<>();
 
     public AtfinitySimulator(WebhookSender webhooks, @Value("${sim.atfinity.webhook-url}") String webhookUrl,
                              @Value("${sim.atfinity.decision-delay-ms}") long delayMs) {
@@ -49,6 +51,10 @@ public class AtfinitySimulator {
         String name = String.valueOf(subject.getOrDefault("name", ""));
         String externalRef = String.valueOf(subject.getOrDefault("externalRef", ""));
         customerByCase.put(caseId, externalRef);
+        Object identity = subject.get("identity");
+        caseInfo.put(caseId, Map.of("caseId", caseId, "workflowCode", workflow, "identityFields",
+                identity instanceof Map<?, ?> m ? m.keySet().stream().map(String::valueOf).sorted().toList()
+                        : java.util.List.of()));
 
         String outcome = name.contains("Reject") ? "rejected" : name.contains("Refer") ? "referred" : "approved";
         webhooks.send(webhookUrl, outcomeEvent(caseId, externalRef, "case.outcome", outcome,
@@ -56,6 +62,13 @@ public class AtfinitySimulator {
 
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
                 "caseId", caseId, "workflowCode", workflow, "status", "PENDING"));
+    }
+
+    /** For tests: the workflow a case runs and which identity fields reached it (names only). */
+    @org.springframework.web.bind.annotation.GetMapping("/sim/cases/{caseId}")
+    public ResponseEntity<Map<String, Object>> caseInfo(@PathVariable String caseId) {
+        Map<String, Object> info = caseInfo.get(caseId);
+        return info == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(info);
     }
 
     /** Demo toolbar "Sanctions hit": ongoing screening finds a possible match for an approved case. */

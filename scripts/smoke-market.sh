@@ -27,28 +27,36 @@ case "$MARKET" in
     GOOD='{"scheme":"US_ABA","fields":{"routingNumber":"021000021","accountNumber":"000123456789","accountType":"CHECKING"}}'
     BAD='{"scheme":"US_ABA","fields":{"routingNumber":"021000022","accountNumber":"000123456789","accountType":"CHECKING"}}'
     TRIES="RTP:-:COMPLETED ACH:ACH:COMPLETED WIRE:WIRE:COMPLETED|QUEUED"
-    OWN_BANK=026009593; INBOUND=RTP
+    OWN_BANK=026009593; INBOUND=RTP; KYC=US_CIP_INDIVIDUAL; MISSING=taxId
+    ID='{"taxId":"123-45-6789","dateOfBirth":"1990-04-01","addressLine1":"1 Main St","city":"Albany","state":"NY","zipCode":"12207"}'
+    ID_BAD='{"dateOfBirth":"1990-04-01","addressLine1":"1 Main St","city":"Albany","state":"NY","zipCode":"12207"}'
     RAVI='{"scheme":"US_ABA","fields":{"routingNumber":"026009593","accountNumber":"41550198","accountType":"CHECKING"}}' ;;
   jm)
     CUR=JMD
     GOOD='{"scheme":"JM_ACCOUNT","fields":{"bankCode":"12","branchCode":"10101","accountNumber":"123456789"}}'
     BAD='{"scheme":"JM_ACCOUNT","fields":{"bankCode":"12","branchCode":"10101","accountNumber":"12"}}'
     TRIES="ACH:-:COMPLETED RTGS:RTGS:COMPLETED|QUEUED"
-    OWN_BANK=77; INBOUND=ACH
+    OWN_BANK=77; INBOUND=ACH; KYC=JM_KYC_INDIVIDUAL; MISSING=trn
+    ID='{"trn":"123-456-789","idType":"PASSPORT","idNumber":"A1234567","dateOfBirth":"1990-04-01"}'
+    ID_BAD='{"idType":"PASSPORT","idNumber":"A1234567","dateOfBirth":"1990-04-01"}'
     RAVI='{"scheme":"JM_ACCOUNT","fields":{"bankCode":"77","branchCode":"1","accountNumber":"41550198"}}' ;;
   ae)
     CUR=AED
     GOOD='{"scheme":"IBAN","fields":{"iban":"AE420260001015333439101"}}'
     BAD='{"scheme":"IBAN","fields":{"iban":"AE430260001015333439101"}}'
     TRIES="AANI:-:COMPLETED UAEFTS:UAEFTS:COMPLETED|QUEUED"
-    OWN_BANK=033; INBOUND=AANI
+    OWN_BANK=033; INBOUND=AANI; KYC=AE_KYC_INDIVIDUAL; MISSING=emiratesId
+    ID='{"emiratesId":"784-1990-1234567-1","dateOfBirth":"1990-04-01"}'
+    ID_BAD='{"dateOfBirth":"1990-04-01"}'
     RAVI='{"scheme":"IBAN","fields":{"iban":"AE110330000000041550198"}}' ;;
   co)
     CUR=COP
     GOOD='{"scheme":"CO_ACCOUNT","fields":{"bankCode":"1007","accountNumber":"123456789","accountType":"SAVINGS"}}'
     BAD='{"scheme":"CO_ACCOUNT","fields":{"bankCode":"1007","accountNumber":"123456789","accountType":"AHORROS"}}'
     TRIES="BREB:-:COMPLETED ACH:ACH:COMPLETED CUD:CUD:COMPLETED|QUEUED"
-    OWN_BANK=1001; INBOUND=BREB
+    OWN_BANK=1001; INBOUND=BREB; KYC=CO_KYC_INDIVIDUAL; MISSING=documentNumber
+    ID='{"documentType":"CC","documentNumber":"1023456789","dateOfBirth":"1990-04-01"}'
+    ID_BAD='{"documentType":"CC","dateOfBirth":"1990-04-01"}'
     RAVI='{"scheme":"CO_ACCOUNT","fields":{"bankCode":"1001","accountNumber":"41550198","accountType":"SAVINGS"}}' ;;
   *) echo "No smoke test for market '$MARKET'"; exit 2 ;;
 esac
@@ -129,6 +137,31 @@ p=$(curl -sf "$BFF/v1/payments/$IN" -H "$PRIYA_H")
 echo "$p" | grep -q "$INBOUND" && echo "$p" | grep -q 'debtorAccount' \
   && pass "Inbound payment $IN COMPLETED by $INBOUND, with the payer's account on record" \
   || fail "Expected scheme $INBOUND and the payer's account, got: $(echo "$p" | head -c 900)"
+
+step "Sign-up asks for the market's identity fields and runs the market's Atfinity workflow"
+code=$(curl -s -o /tmp/onb.json -w '%{http_code}' -X POST "$BFF/v1/onboarding" -H 'Content-Type: application/json' \
+  -H "$ASHA_H0" -H "Idempotency-Key: $(uuid)" \
+  -d "{\"customerType\":\"INDIVIDUAL\",\"name\":\"Asha Patel\",\"email\":\"asha@example.com\",\"identity\":$ID_BAD}")
+[ "$code" = 400 ] && grep -q "identity.$MISSING is required" /tmp/onb.json \
+  && pass "Refused without $MISSING: $(head -c 240 /tmp/onb.json)" || fail "Expected 400 for a missing $MISSING, got $code: $(cat /tmp/onb.json)"
+onb=$(curl -sf -X POST "$BFF/v1/onboarding" -H 'Content-Type: application/json' -H "$ASHA_H0" -H "Idempotency-Key: $(uuid)" \
+  -d "{\"customerType\":\"INDIVIDUAL\",\"name\":\"Asha Patel\",\"email\":\"asha@example.com\",\"identity\":$ID}")
+ONB=$(echo "$onb" | field onboardingId)
+[ -n "$ONB" ] || fail "No onboardingId in $onb"
+for _ in $(seq 1 45); do
+  st=$(curl -s "$BFF/v1/onboarding/$ONB" -H "$ASHA_H0"); state=$(echo "$st" | field status)
+  [ "$state" = COMPLETED ] || [ "$state" = FAILED ] || [ "$state" = REJECTED ] && break
+  sleep 2
+done
+[ "$state" = COMPLETED ] || fail "Onboarding ended as '$state': $st"
+NEW=$(echo "$st" | field customerId)
+CASE=$(curl -sf "$MAPPING/v1/customers/$NEW/graph" | { grep -o '"entityType":"KYC_CASE","externalId":"[^"]*"' || true; } | sed 's/.*"externalId":"\([^"]*\)"/\1/')
+info=$(curl -sf "$SIM/atfinity/v1/sim/cases/$CASE")
+want=$(echo "$ID" | grep -o '"[a-zA-Z0-9]*":' | tr -d '":' | LC_ALL=C sort | tr '\n' ',' | sed 's/,$//')
+got=$(echo "$info" | sed 's/.*"identityFields":\[\([^]]*\)\].*/\1/' | tr -d '"')
+echo "$info" | grep -q "\"workflowCode\":\"$KYC\"" && [ "$got" = "$want" ] \
+  && pass "Customer $NEW onboarded; Atfinity case $CASE ran $KYC with fields $got" \
+  || fail "Expected workflow $KYC with fields $want, got: $info"
 
 echo
 echo "All checks passed ($MARKET market)."

@@ -252,13 +252,31 @@ Steps 7 and 8 (full smoke tests, then dropping the old columns) are still to com
 - **Saved payees:** the market's account details, unique per customer on a key built from them (BFF migration V6).
 - **Inbound credits:** arrive by the market's scheme (RTP, ACH, Aani, Bre-B, …), with the payer's account in the
   market's format kept on the payment.
+- **Sign-up:** each pack's `identity()` says what onboarding asks beyond name and e-mail, and which Atfinity
+  workflow runs. The BFF checks the fields against the pack, the form builds itself from `GET /v1/market`, and the
+  orchestrator opens the market's workflow with them.
+
+  | Market | A person | A business | Atfinity workflows |
+  | --- | --- | --- | --- |
+  | UK | nothing more, as before | nothing more | `RETAIL_KYC_STANDARD`, `BUSINESS_KYB_STANDARD` |
+  | US | SSN or ITIN, date of birth, US address | EIN, business address (beneficial owners in Atfinity) | `US_CIP_INDIVIDUAL`, `US_KYB_BUSINESS` |
+  | Jamaica | TRN, photo ID type and number, date of birth | TRN, Companies Office number | `JM_KYC_INDIVIDUAL`, `JM_KYB_BUSINESS` |
+  | UAE | Emirates ID, date of birth | trade licence number | `AE_KYC_INDIVIDUAL`, `AE_KYB_BUSINESS` |
+  | Colombia | cédula (CC or CE) and number, date of birth | NIT with check digit (chamber certificate in Atfinity) | `CO_KYC_INDIVIDUAL`, `CO_KYB_BUSINESS` |
+
+  The workflow codes are this platform's names, to match to each bank's Atfinity set-up.
+
+  **Identity numbers:** the bank keeps no copy. Error messages name the field, never the value, and requests and
+  commands print field names only. They do still travel to Atfinity in the onboarding command, so they sit in
+  the outbox table, Kafka and Temporal history, as name and e-mail do today. Before real customers' data is used,
+  encrypt those payloads (a Temporal payload codec, and field encryption on the onboarding topic).
 
 **Still UK-only (other markets refuse these clearly or do not offer them yet):**
 
 - **Name check:** none of the four markets has one yet, so saving a payee skips it and the name-check endpoint
   answers 422.
 - **Direct Debits.**
-- **Onboarding fields.**
+- **Cards, credit cards and reconciliation** have not run outside the UK (market test banks run core modules only).
 
 **CI test bank per market:** the `e2e-market` job builds each of `us`, `jm`, `ae` and `co` with its own pack, with
 core modules only, and starts the stack on the simulators. `scripts/smoke-market.sh` then checks, through the BFF:
@@ -269,7 +287,9 @@ core modules only, and starts the stack on the simulators. `scripts/smoke-market
   may finish as QUEUED, depending on the time of the run;
 - a same-bank payment by the market's account details completes, and the payee's balance moves;
 - a payee saves by those details, and saving it again keeps one payee;
-- an inbound credit arrives by the market's default scheme, with the payer's account on record.
+- an inbound credit arrives by the market's default scheme, with the payer's account on record;
+- sign-up without a required identity field is refused, and with them it completes, running the market's Atfinity
+  workflow with exactly those fields.
 
 The stack must run with the bank code the script expects: US `026009593`, Jamaica `77`, UAE `033`, Colombia
 `1001`.

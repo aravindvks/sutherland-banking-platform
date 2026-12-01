@@ -44,5 +44,8 @@ class MarketControllerTest {
                 .containsExactly("Sort code", "Account number");
         assertThat((Map<String, Object>) uk.get("nameCheck")).containsEntry("name", "Confirmation of Payee");
         assertThat((Map<String, Object>) uk.get("directDebits")).containsEntry("name", "Bacs Direct Debit");
+        // Sign-up asks for nothing beyond name and e-mail in the UK.
+        assertThat((Map<String, Object>) uk.get("identity")).containsEntry("individual", List.of())
+                .containsEntry("business", List.of());
     }
 }

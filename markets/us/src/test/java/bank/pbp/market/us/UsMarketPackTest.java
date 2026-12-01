@@ -82,4 +82,20 @@ class UsMarketPackTest {
             assertThat(us.calendar().holidays()).isEmpty();
         });
     }
+
+    @Test
+    void customerIdentificationProgram() {
+        context.run(c -> {
+            var id = c.getBean(MarketPack.class).identity();
+            assertThat(id.individual()).extracting(f -> f.name())
+                    .containsExactly("taxId", "dateOfBirth", "addressLine1", "city", "state", "zipCode");
+            assertThat(id.problems("INDIVIDUAL", java.util.Map.of("taxId", "123-45-6789", "dateOfBirth", "1990-04-01",
+                    "addressLine1", "1 Main St", "city", "Albany", "state", "NY", "zipCode", "12207"))).isEmpty();
+            assertThat(id.problems("BUSINESS", java.util.Map.of("ein", "12-3456789", "addressLine1", "1 Main St",
+                    "city", "Albany", "state", "NY", "zipCode", "12207-1234"))).isEmpty();
+            assertThat(id.problems("INDIVIDUAL", java.util.Map.of("taxId", "1234"))).containsEntry("taxId", "must be 9 digits");
+            assertThat(id.individual().get(0).sensitive()).isTrue();
+            assertThat(id.workflow("INDIVIDUAL")).isEqualTo("US_CIP_INDIVIDUAL");
+        });
+    }
 }

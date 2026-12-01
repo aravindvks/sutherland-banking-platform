@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { api, auth, ApiError, type Onboarding } from '../../shared/api';
 import { fmtSort } from '../../shared/format';
+import { identityFields, identityOptions, identityProblem, isDate, signUpBody } from '../../shared/identityForm';
+import { market } from '../../shared/market';
 import { has, toModules, type Modules } from '../../shared/modules';
 
 const ONBOARDING_STEPS = [
@@ -23,6 +25,9 @@ export function Welcome({ onReady, notify }: { onReady: (id: string) => void; no
     email: auth.enabled ? '' : 'priya@example.com',
     customerType: 'INDIVIDUAL',
   });
+  // The market's sign-up fields (none in the UK): tax or ID numbers, date of birth, address.
+  const [identity, setIdentity] = useState<Record<string, string>>({});
+  const extra = identityFields(form.customerType);
   const [onboardingId, setOnboardingId] = useState<string | null>(null);
   const [existing, setExisting] = useState('');
   const [busy, setBusy] = useState(false);
@@ -31,7 +36,7 @@ export function Welcome({ onReady, notify }: { onReady: (id: string) => void; no
     e.preventDefault();
     setBusy(true);
     try {
-      const r = await api.signUp(form);
+      const r = await api.signUp(signUpBody(form, identity));
       setOnboardingId(r.onboardingId);
     } catch (err) {
       notify(err instanceof ApiError ? err.message : 'Sign-up failed');
@@ -47,7 +52,7 @@ export function Welcome({ onReady, notify }: { onReady: (id: string) => void; no
     <main className="shell narrow">
       <header className="stack">
         <span className="wordmark">Sutherland Banking Platform</span>
-        <h1 className="intro">A UK current account, opened in a minute.</h1>
+        <h1 className="intro">{market().code === 'uk' ? 'A UK current account, opened in a minute.' : 'A current account, opened in a minute.'}</h1>
         <p className="intro-sub">Identity checked by Atfinity, account by Finastra, card by Thredd: all running on simulators. Staff work in the <a href="/staff">Control Room</a>.</p>
       </header>
       <form className="panel stack" onSubmit={submit}>
@@ -65,6 +70,28 @@ export function Welcome({ onReady, notify }: { onReady: (id: string) => void; no
             <option value="BUSINESS">Business</option>
           </select>
         </label>
+        {extra.map((f) => {
+          const options = identityOptions(f);
+          const id = `id-${f.name}`;
+          return options ? (
+            <label className="field" key={f.name}>{f.label}
+              <select id={id} required value={identity[f.name] ?? ''} onChange={(e) => setIdentity({ ...identity, [f.name]: e.target.value })}>
+                <option value="" disabled>Choose</option>
+                {options.map((o) => <option key={o} value={o}>{o.replace(/_/g, ' ').charAt(0) + o.replace(/_/g, ' ').slice(1).toLowerCase()}</option>)}
+              </select>
+            </label>
+          ) : (
+            <label className="field" key={f.name}>{f.label}
+              <input id={id} required type={f.sensitive ? 'password' : isDate(f) ? 'date' : 'text'} autoComplete="off"
+                value={identity[f.name] ?? ''}
+                onChange={(e) => {
+                  // The market's rule; the browser shows the hint ("must be 9 digits"), never the value.
+                  e.target.setCustomValidity(identityProblem(f, e.target.value) ?? '');
+                  setIdentity({ ...identity, [f.name]: e.target.value });
+                }} />
+            </label>
+          );
+        })}
         <button className="btn primary" disabled={busy}>{busy ? 'Starting…' : 'Open account'}</button>
       </form>
       {auth.enabled ? (

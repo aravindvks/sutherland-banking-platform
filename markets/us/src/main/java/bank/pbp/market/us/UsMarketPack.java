@@ -3,6 +3,7 @@ package bank.pbp.market.us;
 import bank.pbp.common.market.AccountIdentifierScheme;
 import bank.pbp.common.market.BusinessCalendar;
 import bank.pbp.common.market.DirectDebitScheme;
+import bank.pbp.common.market.IdentityProfile;
 import bank.pbp.common.market.Limits;
 import bank.pbp.common.market.MarketPack;
 import bank.pbp.common.market.NameCheck;
@@ -160,5 +161,29 @@ public final class UsMarketPack implements MarketPack {
     @Override
     public Optional<DirectDebitScheme> directDebits() {
         return Optional.of(new DirectDebitScheme("ACH debit", "Company ID", "Regulation E"));
+    }
+
+    /**
+     * The Customer Identification Program: SSN or ITIN, date of birth and a US address for a person; the EIN and the
+     * business address for a business. Beneficial owners (FinCEN rule) are collected in Atfinity's KYB workflow.
+     * Workflow codes are this platform's names for the bank's Atfinity workflows, to confirm when they are set up.
+     */
+    @Override
+    public IdentityProfile identity() {
+        List<IdentityProfile.Field> address = List.of(
+                new IdentityProfile.Field("addressLine1", "Street address", ".{3,100}", "must be 3 to 100 characters", false),
+                new IdentityProfile.Field("city", "City", ".{2,60}", "must be 2 to 60 characters", false),
+                new IdentityProfile.Field("state", "State", "[A-Z]{2}", "must be a 2-letter state code", false),
+                new IdentityProfile.Field("zipCode", "ZIP code", "\\d{5}(-\\d{4})?", "must be 5 digits, or ZIP+4", false));
+        List<IdentityProfile.Field> person = new java.util.ArrayList<>(List.of(
+                new IdentityProfile.Field("taxId", "Social Security number or ITIN", "\\d{3}-?\\d{2}-?\\d{4}",
+                        "must be 9 digits", true),
+                new IdentityProfile.Field("dateOfBirth", "Date of birth", "\\d{4}-\\d{2}-\\d{2}", "must be a date (YYYY-MM-DD)",
+                        false)));
+        person.addAll(address);
+        List<IdentityProfile.Field> business = new java.util.ArrayList<>(List.of(
+                new IdentityProfile.Field("ein", "Employer Identification Number", "\\d{2}-?\\d{7}", "must be 9 digits", true)));
+        business.addAll(address);
+        return new IdentityProfile(person, business, "US_CIP_INDIVIDUAL", "US_KYB_BUSINESS");
     }
 }

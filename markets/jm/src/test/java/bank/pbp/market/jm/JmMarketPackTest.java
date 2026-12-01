@@ -58,4 +58,18 @@ class JmMarketPackTest {
                     .isEqualTo(Instant.parse("2027-02-11T13:30:00Z"));
         });
     }
+
+    @Test
+    void trnAndPhotoId() {
+        context.run(c -> {
+            var id = c.getBean(MarketPack.class).identity();
+            assertThat(id.problems("INDIVIDUAL", java.util.Map.of("trn", "123-456-789", "idType", "PASSPORT",
+                    "idNumber", "A1234567", "dateOfBirth", "1990-04-01"))).isEmpty();
+            assertThat(id.problems("BUSINESS", java.util.Map.of("trn", "123456789", "companyNumber", "12345"))).isEmpty();
+            assertThat(id.problems("INDIVIDUAL", java.util.Map.of("trn", "123456789", "idType", "BUS_PASS",
+                    "idNumber", "A1234567", "dateOfBirth", "1990-04-01")))
+                    .containsOnly(java.util.Map.entry("idType", "must be PASSPORT, DRIVERS_LICENCE or VOTER_ID"));
+            assertThat(id.workflow("BUSINESS")).isEqualTo("JM_KYB_BUSINESS");
+        });
+    }
 }
