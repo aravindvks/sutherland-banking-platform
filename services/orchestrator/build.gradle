@@ -33,3 +33,12 @@ tasks.register('exportReplayHistories', JavaExec) {
             findProperty('temporalNamespace') ?: 'pbp-local',
             findProperty('out') ?: "${layout.buildDirectory.get().asFile}/replay-histories"]
 }
+
+// Prints how many tests ran, so the build log shows the replay test replayed every recorded history.
+tasks.named('test') {
+    afterSuite { desc, result ->
+        if (!desc.parent) {
+            println "orchestrator tests: ${result.testCount} run, ${result.failedTestCount} failed, ${result.skippedTestCount} skipped"
+        }
+    }
+}
