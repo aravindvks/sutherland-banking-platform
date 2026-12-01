@@ -18,4 +18,18 @@ dependencies {
     runtimeOnly 'org.postgresql:postgresql'
     // Domain boundaries (DomainBoundariesTest).
     testImplementation 'com.tngtech.archunit:archunit-junit5:1.3.0'
+    // Replays recorded workflow histories against today's code (ReplayTest).
+    testImplementation "io.temporal:temporal-testing:${rootProject.temporalVersion}"
+}
+
+// Saves workflow histories from a running Temporal for ReplayTest (.github/workflows/replay-record.yml).
+// ./gradlew :services:orchestrator:exportReplayHistories -Pout=/tmp/histories [-PtemporalTarget=localhost:7233]
+tasks.register('exportReplayHistories', JavaExec) {
+    group = 'verification'
+    description = 'Saves workflow histories from a running Temporal, for ReplayTest.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'bank.pbp.orchestrator.replay.ExportHistories'
+    args = [findProperty('temporalTarget') ?: 'localhost:7233',
+            findProperty('temporalNamespace') ?: 'pbp-local',
+            findProperty('out') ?: "${layout.buildDirectory.get().asFile}/replay-histories"]
 }
