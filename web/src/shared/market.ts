@@ -63,7 +63,15 @@ export const setMarket = (body: Partial<Market> | null | undefined): Market => {
     const ids = body.accountIdentifier;
     // A BFF from before account fields were published keeps the UK fields.
     const accountIdentifier = ids && ids.scheme && Array.isArray(ids.fields) && ids.fields.length ? ids : UK.accountIdentifier;
-    current = { ...UK, ...body, accountIdentifier } as Market;
+    // The name check and Direct Debits are features a market either has or not: the BFF leaves them out where the
+    // market has none, so another market must not inherit the UK's (its payments would ask for a name check the
+    // BFF refuses). The UK keeps them, so a UK BFF that leaves them out behaves as before.
+    const own = body.code && body.code !== 'uk';
+    current = {
+      ...UK, ...body, accountIdentifier,
+      nameCheck: own ? body.nameCheck : (body.nameCheck ?? UK.nameCheck),
+      directDebits: own ? body.directDebits : (body.directDebits ?? UK.directDebits),
+    } as Market;
   }
   return current;
 };
