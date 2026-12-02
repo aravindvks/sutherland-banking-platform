@@ -1,6 +1,6 @@
 # Market packs: design
 
-**Status: design, 27 November 2026. Nothing in this document is built yet.** The 12-week build is UK only; the US, Latin America, Caribbean and Middle East packs stay "upcoming" in every external document until a pack has run against real scheme connections in a client engagement.
+**Status: written as the design on 27 November 2026; built by 2 December 2026.** Stage 1 steps 1 to 7 are done (step 8 waits for a release), and the US, Jamaica, UAE and Colombia packs are built and pass their test banks on simulators. What was built, and how it differs from this design, is in README.md ("Market packs") and the LLD v2.1 section 18. The 12-week build is UK only; the US, Latin America, Caribbean and Middle East packs stay "upcoming" in every external document until a pack has run against real scheme connections in a client engagement.
 
 ## 1. What this is for
 
