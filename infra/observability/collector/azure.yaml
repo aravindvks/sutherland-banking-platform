@@ -1,0 +1,17 @@
+# Azure backend (SBP-O11y design, Backend options): traces and metrics to Application Insights / Azure Monitor.
+# Use as a second config: otelcol-contrib --config=otel-collector.yaml --config=collector/azure.yaml
+# Needs APPLICATIONINSIGHTS_CONNECTION_STRING from the Application Insights resource (a secret, never in git).
+exporters:
+  azuremonitor:
+    connection_string: ${env:APPLICATIONINSIGHTS_CONNECTION_STRING}
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [attributes/scrub, transform/redact, batch]
+      exporters: [azuremonitor]
+    metrics:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [azuremonitor]

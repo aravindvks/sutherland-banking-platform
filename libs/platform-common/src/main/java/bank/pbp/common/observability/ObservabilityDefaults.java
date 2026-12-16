@@ -17,7 +17,11 @@ import org.springframework.core.env.MapPropertySource;
  *       and unit tests export nothing).</li>
  *   <li>Kafka: producer and listener observations on, so trace context rides in record headers.</li>
  *   <li>Metrics: tagged with the application name; latency histograms for the timers the
- *       dashboards and alerts use.</li>
+ *       dashboards and alerts use. Scraped by Prometheus; also pushed over OTLP to the collector when
+ *       {@code PBP_METRICS_OTLP=true}, for a cloud backend with no Prometheus scrape
+ *       (infra/observability/collector/README.md).</li>
+ *   <li>Bank profile tags: the market always, and the bank's code ({@code PBP_BANK_CODE}) when it is set, on
+ *       every metric and as trace resource attributes, so a backend shared by several banks can tell them apart.</li>
  *   <li>Logs: one line format with service, trace ID, span ID and correlation ID, which Loki parses.</li>
  * </ul>
  */
@@ -34,6 +38,14 @@ public class ObservabilityDefaults implements EnvironmentPostProcessor {
         if (otlp != null && !otlp.isBlank()) {
             p.put("management.otlp.tracing.endpoint", stripSlash(otlp) + "/v1/traces");
         }
+        // OTLP metrics are off unless asked for: the registry is on the classpath, and without this it would push to
+        // localhost:4318 by default. On, they go to the same collector as the traces.
+        boolean otlpMetrics = otlp != null && !otlp.isBlank()
+                && "true".equalsIgnoreCase(env.getProperty("PBP_METRICS_OTLP", "false").trim());
+        p.put("management.otlp.metrics.export.enabled", String.valueOf(otlpMetrics));
+        if (otlpMetrics) {
+            p.put("management.otlp.metrics.export.url", stripSlash(otlp) + "/v1/metrics");
+        }
         p.put("management.opentelemetry.resource-attributes.deployment.environment",
                 env.getProperty("PBP_ENV", "local"));
         p.put("management.metrics.tags.application", "${spring.application.name:unknown}");
@@ -42,6 +54,11 @@ public class ObservabilityDefaults implements EnvironmentPostProcessor {
         String market = env.getProperty("PBP_MARKET", "uk").trim().toLowerCase();
         p.put("management.metrics.tags.market", market.isEmpty() ? "uk" : market);
         p.put("management.opentelemetry.resource-attributes.pbp.market", market.isEmpty() ? "uk" : market);
+        String bank = env.getProperty("PBP_BANK_CODE", "").trim();
+        if (!bank.isEmpty()) {
+            p.put("management.metrics.tags.bank", bank);
+            p.put("management.opentelemetry.resource-attributes.pbp.bank", bank);
+        }
         for (String timer : new String[] {"http.server.requests", "http.client.requests",
                 "spring.kafka.listener", "pbp.ehi.decision", "pbp.events.delivery", "pbp.payment.completion"}) {
             p.put("management.metrics.distribution.percentiles-histogram." + timer, "true");

@@ -1,0 +1,20 @@
+# OCI backend (SBP-O11y design, Backend options): traces and metrics to OCI Application Performance Monitoring.
+# Use as a second config: otelcol-contrib --config=otel-collector.yaml --config=collector/oci.yaml
+# Needs OCI_APM_ENDPOINT and OCI_APM_DATA_KEY (the private data key), both from terraform outputs apm_*.
+exporters:
+  otlphttp/ociapm:
+    traces_endpoint: ${env:OCI_APM_ENDPOINT}/20200101/opentelemetry/private/v1/traces
+    metrics_endpoint: ${env:OCI_APM_ENDPOINT}/20200101/opentelemetry/v1/metrics
+    headers:
+      Authorization: dataKey ${env:OCI_APM_DATA_KEY}
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [attributes/scrub, transform/redact, batch]
+      exporters: [otlphttp/ociapm]
+    metrics:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlphttp/ociapm]

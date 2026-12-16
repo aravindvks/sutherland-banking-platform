@@ -137,6 +137,8 @@ subprojects { sub ->
             implementation 'io.micrometer:micrometer-tracing-bridge-otel'
             implementation 'io.opentelemetry:opentelemetry-exporter-otlp'
             runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
+            // OTLP metrics for cloud backends (SBP-O11y); off unless PBP_METRICS_OTLP=true (ObservabilityDefaults).
+            runtimeOnly 'io.micrometer:micrometer-registry-otlp'
             testImplementation 'org.springframework.boot:spring-boot-starter-test'
         }
 

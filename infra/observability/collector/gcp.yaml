@@ -1,0 +1,21 @@
+# Google Cloud backend (SBP-O11y design, Backend options): traces to Cloud Trace, metrics to Managed Service for
+# Prometheus, so the existing PromQL alerts and dashboards keep working.
+# Use as a second config: otelcol-contrib --config=otel-collector.yaml --config=collector/gcp.yaml
+# Needs GOOGLE_CLOUD_PROJECT and a service account with roles/cloudtrace.agent and roles/monitoring.metricWriter
+# (Workload Identity on GKE).
+exporters:
+  googlecloud:
+    project: ${env:GOOGLE_CLOUD_PROJECT}
+  googlemanagedprometheus:
+    project: ${env:GOOGLE_CLOUD_PROJECT}
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [attributes/scrub, transform/redact, batch]
+      exporters: [googlecloud]
+    metrics:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [googlemanagedprometheus]

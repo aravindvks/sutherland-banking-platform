@@ -1,6 +1,8 @@
 # OpenTelemetry Collector (LLD section 15). Every service sends OTLP here; this is the one place that
 # decides where traces go. Locally: Tempo. On OCI: Tempo in the cluster, and OCI APM if enabled
 # (see deploy/helm/pbp/values.yaml, observability.ociApm).
+# A cloud's own monitoring service instead of (or beside) Tempo: add one file from collector/ as a second
+# --config; it replaces the exporters and adds a metrics pipeline (collector/README.md).
 receivers:
   otlp:
     protocols:
@@ -14,6 +16,26 @@ processors:
     actions:
       - { key: card.pan, action: delete }
       - { key: pan, action: delete }
+      - { key: card.number, action: delete }
+      - { key: cvv, action: delete }
+      - { key: cvc, action: delete }
+      - { key: http.request.header.authorization, action: delete }
+      - { key: http.request.header.cookie, action: delete }
+  # Redaction by value (SBP-O11y design, Safeguards): whatever key it arrives under, a card-number-shaped run of
+  # digits or an email address never leaves the bank's environment. A card number here is 13 to 19 digits starting
+  # 2 to 6; correlation IDs (base32), UUIDs and epoch-millisecond timestamps (starting 1) never match.
+  transform/redact:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - replace_all_patterns(attributes, "value", "\\b[2-6][0-9]{12,18}\\b", "[REDACTED-PAN]")
+          - replace_all_patterns(attributes, "value", "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}", "[REDACTED-EMAIL]")
+          - replace_pattern(name, "\\b[2-6][0-9]{12,18}\\b", "[REDACTED-PAN]")
+      - context: spanevent
+        statements:
+          - replace_all_patterns(attributes, "value", "\\b[2-6][0-9]{12,18}\\b", "[REDACTED-PAN]")
+          - replace_all_patterns(attributes, "value", "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}", "[REDACTED-EMAIL]")
 
 exporters:
   otlp/tempo:
@@ -24,5 +46,5 @@ service:
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [attributes/scrub, batch]
+      processors: [attributes/scrub, transform/redact, batch]
       exporters: [otlp/tempo]
