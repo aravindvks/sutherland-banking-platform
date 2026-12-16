@@ -23,6 +23,8 @@ The design is in the HLD and LLD documents ("Sutherland Banking Platform – Hig
 | 2b | More UK payment types: Confirmation of Payee, standing orders and scheduled payments, Direct Debits (Bacs, with returns and the Direct Debit Guarantee), Bacs Direct Credits, CHAPS (hours, high-value approval, fee) | **Done** (simulator) |
 | 2c | Observability for every flow: traces across HTTP, Kafka (through the outbox) and Temporal; flow metrics and "stuck" gauges from the orchestration tables; dashboards per flow; alert rules; logs in Loki linked to traces; smoke checks that a payment and a card tap are each one trace | **Done** locally; OCI wiring written, not applied |
 | 2d | Credit cards on Thredd credit processing: application with a soft search and a decision engine (new credit adapter), underwriting referrals, offer and agreement, card issue, card taps against Thredd's open-to-buy, repayments from the current account, statements, missed payments (late fee, arrears), 14-day withdrawal | **Done** (simulator) |
+| A | Version 2: feature modules and module switches, five UK banks tested on every change | **Done** |
+| Markets | Market packs: UK rules in `markets/uk` (no change in behaviour); US, Jamaica, UAE and Colombia packs with a test bank each; identity numbers encrypted end to end; replay test; observability per market | **Stage 1 steps 1–7 done**; the four packs **built and tested on simulators, upcoming** |
 | 4 | Switch each adapter from simulator to vendor sandbox as credentials arrive | |
 
 ## Deploying to OCI (Phase 3)
@@ -77,7 +79,7 @@ unchanged, and the BFF can read Cognito or Entra ID tokens directly with `PBP_AU
 
 ## Continuous integration
 
-Every push runs three GitHub Actions jobs: **build** (compile and unit tests, including the Temporal workflows on Temporal's test server), **infra** (Terraform and Helm validation) and **e2e** (starts the whole stack in Docker and runs `scripts/smoke.sh`). The **deploy** workflow is run by hand per environment. Failures are reported as annotations on the commit.
+Every push runs four GitHub Actions jobs: **build** (compile and unit tests, including the Temporal workflows on Temporal's test server and `ReplayTest`, which replays recorded workflow histories), **infra** (Terraform for all four clouds, Helm, and the alert rules through promtool), **e2e** (five UK banks: starts the whole stack in Docker and runs `scripts/smoke.sh`) and **e2e-market** (one bank per upcoming market: `scripts/smoke-market.sh`). Every e2e job ends with `scripts/check-logs.sh`. The **deploy** workflow is run by hand per environment. Failures are reported as annotations on the commit.
 
 ## Run it
 
@@ -235,7 +237,7 @@ the list. A cloud deployment follows it fully through Helm.
 Design: `docs/design/market-packs.md`. A build carries one market pack, chosen like the module switches:
 
 ```bash
-./gradlew bootJar -Pmarket=uk        # or PBP_MARKET=uk; uk is the default and, so far, the only market
+./gradlew bootJar -Pmarket=uk        # or PBP_MARKET=uk; uk is the default; us, jm, ae and co are upcoming
 ```
 
 The pack (`markets/<code>`, behind `bank.pbp.common.market.MarketPack`) holds the market's currency, local time,
@@ -259,18 +261,18 @@ Stage 1 moves today's UK rules into `markets/uk` step by step, with no change in
    name check from `GET /v1/market` (`web/src/shared/accountForm.ts`, tested with `npm test`). In the UK it renders
    the same form and sends the original request shape.
 
-Steps 7 and 8 (full smoke tests, then dropping the old columns) are still to come.
+7. Full smoke tests: all five UK banks pass on every change. Step 8 (dropping the old columns and request shape) waits until a release with both has run cleanly.
 
-**Other markets (Stage 2), all upcoming.** "Ready" means built and tested end to end on the simulators; none is yet.
+**Other markets (Stage 2), all upcoming.** Each is built and passes its test bank end to end on the simulators; none has run against real scheme connections, and each client bank must confirm its settings first.
 
 | Market | Status |
 | --- | --- |
-| US (`markets/us`) | Pack built and unit-tested: ABA routing numbers with the check digit, RTP, FedNow, ACH and wires, USD, US Eastern time, Federal Reserve holidays. **Payments to other banks pass end to end on the simulators (CI `e2e-market`); the market as a whole is still upcoming** (see below) |
-| Jamaica (`markets/jm`) | Pack built and unit-tested: JMD, Jamaica time, ACH below the J$1 million threshold and JamClear-RTGS at or above it (or by choice, within the bank's RTGS hours). Account field formats (bank, branch, account number) and the holiday list are provisional until confirmed with the client bank and the ACH operator's rules. One pack for Jamaica alone: MCB's other jurisdictions are still undecided (one pack with country settings, or a pack each). **Payments to other banks pass end to end on the simulators (CI `e2e-market`); the market as a whole is still upcoming** |
-| UAE (`markets/ae`) | Pack built and unit-tested: AED, UAE time, Saturday–Sunday weekend, IBAN with the mod-97 check, Aani up to the bank's limit (at most the platform's AED 50,000) and UAEFTS above it or by choice, within the bank's hours. Hijri-calendar holidays are expected dates until the moon sighting; no payee name check until the Aani name lookup is added. **Payments to other banks pass end to end on the simulators (CI `e2e-market`); the market as a whole is still upcoming** |
-| Colombia (`markets/co`) | Pack built and unit-tested: COP, Colombia time, Spanish locale, Ley Emiliani holidays, Bre-B within the bank's limit (at most Bre-B's 1,000 UVB maximum), ACH otherwise, and the Banco de la República's CUD by choice within the bank's hours. Account formats are provisional; Bre-B keys and the masked-name check come with the Bre-B lookup. **Payments to other banks pass end to end on the simulators (CI `e2e-market`); the market as a whole is still upcoming** |
+| US (`markets/us`) | Pack built and unit-tested: ABA routing numbers with the check digit, RTP, FedNow, ACH and wires, USD, US Eastern time, Federal Reserve holidays. **Passes its test bank with every module on the simulators (CI `e2e-market`); upcoming** (see below) |
+| Jamaica (`markets/jm`) | Pack built and unit-tested: JMD, Jamaica time, ACH below the J$1 million threshold and JamClear-RTGS at or above it (or by choice, within the bank's RTGS hours). Account field formats (bank, branch, account number) and the holiday list are provisional until confirmed with the client bank and the ACH operator's rules. One pack for Jamaica alone: MCB's other jurisdictions are still undecided (one pack with country settings, or a pack each). **Passes its test bank with every module on the simulators (CI `e2e-market`); upcoming** |
+| UAE (`markets/ae`) | Pack built and unit-tested: AED, UAE time, Saturday–Sunday weekend, IBAN with the mod-97 check, Aani up to the bank's limit (at most the platform's AED 50,000) and UAEFTS above it or by choice, within the bank's hours. Hijri-calendar holidays are expected dates until the moon sighting; no payee name check until the Aani name lookup is added. **Passes its test bank with every module on the simulators (CI `e2e-market`); upcoming** |
+| Colombia (`markets/co`) | Pack built and unit-tested: COP, Colombia time, Spanish locale, Ley Emiliani holidays, Bre-B within the bank's limit (at most Bre-B's 1,000 UVB maximum), ACH otherwise, and the Banco de la República's CUD by choice within the bank's hours. Account formats are provisional; Bre-B keys and the masked-name check come with the Bre-B lookup. **Passes its test bank with every module on the simulators (CI `e2e-market`); upcoming** |
 
-**Platform support for other markets (built, not yet run end to end):**
+**Platform support for other markets (built, and run end to end in each market's test bank):**
 
 - **Name check:** the payment workflow skips it where the market has none.
 - **Opening hours:** a payment on any scheme with opening hours waits for the next opening (CHAPS in the UK; wires,
@@ -502,4 +504,4 @@ that class is written. Nothing outside the adapter changes.
 - **Observability as built differs from LLD section 15** (the LLD now has an "As built" part). Metric names follow Micrometer (`pbp_*`, `http_*_requests_seconds`) instead of the planned `ehi_decision_latency_ms` and friends; logs are plain text with trace and correlation IDs rather than JSON. Every outbox table has a `traceparent` column, and the Debezium connector copies `traceparent` and `created_at` into the Kafka headers `traceparent` and `occurredAt`. The orchestration schema adds `flow_metrics_watermark` (orchestration `V5__flow_metrics_watermark.sql`), so replicas count each status change once. The LLD's log format `[COR-…]` becomes `[service,trace=…,span=…,cid=COR-…]`.
 - **Credit cards (added to the LLD in this change).** Tables `credit_application`, `credit_account`, `credit_statement`, `credit_repayment` (orchestration `V6__credit_cards.sql`); `auth_log.product` (ehi `V4__auth_log_product.sql`) so Essence reconciliation reads debit cards only; mapping entity type `CREDIT_ACCOUNT` (system THREDD), the parent of a credit card's `CARD` ref; card cache field `product`; commands `creditcard.apply|accept|repay|withdraw` on `card-commands`; events `creditcard.*` on `card-events`; new service `credit-adapter`; error codes `CARD-CREDIT-001` (over the limit), `-002` (account not open), `-003` (balance outstanding), `-005` (application not referred) and decline reason `CREDIT_LIMIT_EXCEEDED`. A credit card's daily spending control defaults to £5,000; its limit is Thredd's.
 - **Credit card reconciliation against Thredd is not built.** Credit card presentments post to Thredd, not Essence, so the CARDS run leaves them out; repayments move money inside Essence under one reference and net to zero there.
-- **The LLD is UK-only; the platform now has market packs** (`docs/design/market-packs.md`). UK rules move into `markets/uk` in Stage 1 with no change in behaviour; other markets are designed, not built.
+- **The LLD is UK-only; the platform now has market packs** (`docs/design/market-packs.md`). UK rules moved into `markets/uk` in Stage 1 with no change in behaviour (steps 1 to 7; step 8 after a release). The US, Jamaica, UAE and Colombia packs are built and tested on simulators (upcoming); the LLD v2.1 has a section on them.
