@@ -116,7 +116,13 @@ jobs:
         run: |
           set -o pipefail
           docker run --rm -v "$PWD/infra/observability:/o:ro" --entrypoint promtool prom/prometheus:v2.54.1 \
-            check rules /o/prometheus/alerts.yml 2>&1 | tee -a helm.log
+            check rules /o/prometheus/alerts.yml /o/prometheus/slo-rules.yml 2>&1 | tee -a helm.log
+          # Journey SLOs: the burn-rate alerts fire on a simulated outage, and slo-rules.yml matches its generator.
+          docker run --rm -v "$PWD/infra/observability:/o:ro" -w /o/prometheus --entrypoint promtool prom/prometheus:v2.54.1 \
+            test rules slo-rules.test.yml 2>&1 | tee -a helm.log
+          python3 infra/observability/slo/generate_slo_rules.py
+          git diff --exit-code infra/observability/prometheus/slo-rules.yml \
+            || { echo "slo-rules.yml is out of date: run python3 infra/observability/slo/generate_slo_rules.py" | tee -a helm.log; exit 1; }
           docker run --rm -v "$PWD/infra/observability:/o:ro" otel/opentelemetry-collector-contrib:0.111.0 \
             validate --config=/o/otel-collector.yaml 2>&1 | tee -a helm.log
       - name: Report infrastructure errors

@@ -46,6 +46,10 @@ public class ObservabilityDefaults implements EnvironmentPostProcessor {
                 "spring.kafka.listener", "pbp.ehi.decision", "pbp.events.delivery", "pbp.payment.completion"}) {
             p.put("management.metrics.distribution.percentiles-histogram." + timer, "true");
         }
+        // Exact bucket boundaries at the journey SLO thresholds (infra/observability/slo/generate_slo_rules.py), so
+        // "within 15 s" and "within 2 s" are counted, not estimated from the nearest default bucket.
+        p.put("management.metrics.distribution.slo.pbp.payment.completion", "15s");
+        p.put("management.metrics.distribution.slo.pbp.ehi.decision", "2s");
         p.put("management.endpoints.web.exposure.include", "health,info,prometheus");
         p.put("spring.kafka.template.observation-enabled", "true");
         p.put("spring.kafka.listener.observation-enabled", "true");

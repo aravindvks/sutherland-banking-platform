@@ -39,6 +39,17 @@ metadata:
 spec:
 {{ . | indent 2 }}
 {{- end }}
+{{- with .Files.Get "files/observability/prometheus/slo-rules.yml" }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: pbp-slos
+  labels:
+    release: {{ $.Values.observability.prometheusRelease }}
+spec:
+{{ . | indent 2 }}
+{{- end }}
 {{- range $path, $_ := .Files.Glob "files/observability/grafana/dashboards/*.json" }}
 ---
 apiVersion: v1
