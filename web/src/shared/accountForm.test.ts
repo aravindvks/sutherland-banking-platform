@@ -80,6 +80,27 @@ describe('another market', () => {
   });
 });
 
+describe('features a market may not have', () => {
+  it('another market without a name check or Direct Debits does not inherit the UK ones', () => {
+    const us = { ...UK, code: 'us', currency: 'USD', locale: 'en-US', zone: 'America/New_York' } as Partial<Market>;
+    delete (us as Partial<Market>).nameCheck;
+    delete (us as Partial<Market>).directDebits;
+    const m = setMarket(us);
+    expect(m.nameCheck).toBeUndefined();
+    expect(m.directDebits).toBeUndefined();
+    setMarket(UK);
+  });
+
+  it('the UK keeps its name check and Direct Debits', () => {
+    const uk = { ...UK } as Partial<Market>;
+    delete uk.nameCheck;
+    const m = setMarket(uk);
+    expect(m.nameCheck?.name).toBe('Confirmation of Payee');
+    expect(m.directDebits?.name).toBe('Bacs Direct Debit');
+    setMarket(UK);
+  });
+});
+
 describe('choices and labels', () => {
   const pounds = (v: string) => `£${Number(v)}`;
 

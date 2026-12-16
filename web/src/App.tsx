@@ -49,6 +49,8 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
   // The market (currency, languages, local time) for every screen; the UK and English until it loads.
   const [, setLang] = useState<Lang>(language());
+  // Re-render once the market arrives, even when its language is the one already showing (US English, say).
+  const [, setMarketLoaded] = useState(false);
   useEffect(() => {
     api.market().then((b) => {
       const m = setMarket(b);
@@ -56,6 +58,7 @@ export default function App() {
       const lang = location.pathname.startsWith('/staff') || location.hash === '#staff' ? 'en' : pickLanguage(m.languages);
       setLanguage(lang);
       setLang(lang);
+      setMarketLoaded(true);
     }).catch(() => undefined);
   }, []);
   const isStaff = () => location.hash === '#staff' || location.pathname.startsWith('/staff');
