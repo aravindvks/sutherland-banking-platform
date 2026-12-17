@@ -36,29 +36,47 @@ tests:
         exp_samples:
           - labels: 'slo:error_budget_remaining:ratio{slo="fps-completion", journey="PAY"}'
             value: 1
-  # Operational resilience: 10% of Faster Payments slower than 15 s for 70 minutes. "Make a payment" is disrupted
-  # throughout, so at 70 minutes it has passed half its 120-minute impact tolerance, but not the whole of it.
+  # Operational resilience: 10% of Faster Payments slower than 15 s for 130 minutes. "Make a payment" is disrupted
+  # throughout, so at 130 minutes it has passed half its 240-minute impact tolerance, but not the whole of it.
   - interval: 1m
     input_series:
       - series: 'pbp_payment_completion_seconds_count{type="FPS"}'
-        values: '0+20x90'
+        values: '0+20x150'
       - series: 'pbp_payment_completion_seconds_bucket{type="FPS",le="15.0"}'
-        values: '0+18x90'
+        values: '0+18x150'
     alert_rule_test:
-      - eval_time: 70m
+      - eval_time: 130m
         alertname: IbsHalfTolerance
         exp_alerts:
           - exp_labels: { severity: page, ibs: make-a-payment }
             exp_annotations:
-              summary: "Make a payment has been disrupted for 60 minutes, half its impact tolerance"
+              summary: "Make a payment has been disrupted for 120 minutes, half its impact tolerance"
               dashboard: pbp-journeys
               runbook: docs/runbooks/alerts/slo.md#ibshalftolerance
-      - eval_time: 70m
+      - eval_time: 130m
         alertname: IbsToleranceBreached
         exp_alerts: []
     promql_expr_test:
       - expr: ibs:disrupted{ibs="pay-by-card"}
-        eval_time: 70m
+        eval_time: 130m
         exp_samples:
           - labels: 'ibs:disrupted{ibs="pay-by-card"}'
             value: 0
+  # Onboarding decided within 10 minutes: of 10 sign-ups a minute without a referral, 1 takes longer, so 90% are in
+  # time against a 95% target; the referred ones (all slow) are left out. Budget burns fast enough to page.
+  - interval: 1m
+    input_series:
+      - series: 'pbp_onboarding_decision_seconds_count{outcome="COMPLETED",referred="false"}'
+        values: '0+10x90'
+      - series: 'pbp_onboarding_decision_seconds_bucket{outcome="COMPLETED",referred="false",le="600.0"}'
+        values: '0+9x90'
+      - series: 'pbp_onboarding_decision_seconds_count{outcome="COMPLETED",referred="true"}'
+        values: '0+5x90'
+      - series: 'pbp_onboarding_decision_seconds_bucket{outcome="COMPLETED",referred="true",le="600.0"}'
+        values: '0+0x90'
+    promql_expr_test:
+      - expr: round(slo:error_ratio:rate1h{slo="onboarding-decided-in-time"}, 0.001)
+        eval_time: 75m
+        exp_samples:
+          - labels: '{slo="onboarding-decided-in-time", journey="ONB"}'
+            value: 0.1
