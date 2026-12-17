@@ -53,3 +53,13 @@ output "appinsights_connection_string" {
   value     = azurerm_application_insights.apm.connection_string
   sensitive = true
 }
+
+output "charts_registry" {
+  description = "SBP Deployment Services: where the packaged hub chart is pushed (sbp-ds.yaml or env.yaml charts.url)."
+  value       = "${azurerm_container_registry.acr.login_server}/sbp-charts"
+}
+
+output "tenant_id" {
+  description = "SBP Deployment Services: the Entra ID tenant for the operator's workload identity (env.yaml azure.tenantId)."
+  value       = data.azurerm_client_config.current.tenant_id
+}
