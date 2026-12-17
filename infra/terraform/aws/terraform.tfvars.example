@@ -18,3 +18,7 @@ thredd_ehi_source_cidrs = []  # from Thredd; also set ehiLoadBalancer.sourceRang
 # Test environments only (production keeps both true):
 # database_deletion_protection = false
 # archive_object_lock          = false
+
+# SBP Deployment Services release workflow: the bank's environments repository may push images and the chart (OIDC, no keys).
+# release_github_repository = "aravindvks/sbp-env-sample-bank-uk"
+# github_oidc_provider_arn  = ""   # if the account already has a GitHub OIDC provider

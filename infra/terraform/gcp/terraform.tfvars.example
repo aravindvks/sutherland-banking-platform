@@ -12,3 +12,6 @@ thredd_ehi_source_cidrs = []  # from Thredd; Cloud Armor admits only these to th
 
 web_hostname = "bank-dev.example.co.uk"
 ehi_hostname = "ehi-dev.example.co.uk"
+
+# SBP Deployment Services release workflow: the bank's environments repository may push images and the chart (OIDC, no keys).
+# release_github_repository = "aravindvks/sbp-env-sample-bank-uk"
