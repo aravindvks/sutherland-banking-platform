@@ -126,7 +126,7 @@ The cloud team fills this in as they provision; each line names where the value 
 
 1. **Namespaces**: `pbp-<env>` (the platform), `temporal`, `observability` (if used).
 2. **Temporal**: install the official Temporal Helm chart in `temporal`, with persistence on the same PostgreSQL (its own databases, `temporal` and `temporal_visibility`). Register the namespace `pbp-<env>`. The services reach it at `temporal-frontend.temporal:7233`.
-3. **External Secrets Operator** with a `ClusterSecretStore` pointing at the cloud's secrets store (name it as in `externalSecrets.secretStore`), and set `externalSecrets.enabled: true`.
+3. **External Secrets Operator** (v0.17 or later; the chart uses its `external-secrets.io/v1` API) with a `ClusterSecretStore` pointing at the cloud's secrets store (name it as in `externalSecrets.secretStore`), and set `externalSecrets.enabled: true`.
 4. **Image pull secret** `ocir` (OCI) or node identity for the registry (Azure, AWS, GCP).
 5. **TLS secret** `ehi-tls` for the EHI host: OCI only, and only with a card module (AWS keeps the certificate in ACM; Azure in Key Vault, for the Application Gateway).
 6. **Observability** (optional): kube-prometheus-stack, Tempo, Loki and the OpenTelemetry Collector in `observability`; then `observability.enabled: true`.
