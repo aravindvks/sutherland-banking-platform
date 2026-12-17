@@ -129,3 +129,9 @@ variable "compacted_topics" {
     "pbp-connect-statuses" = 5
   }
 }
+
+variable "o11y_native_backend" {
+  description = "SBP-O11y on Cloud Trace and Cloud Monitoring instead of the in-cluster open-source stack (observability.tf)."
+  type        = bool
+  default     = false
+}

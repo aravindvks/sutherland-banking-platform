@@ -18,6 +18,7 @@ tests:
             exp_annotations:
               summary: "Card authorisations not declined for a technical fault: failures are burning the error budget fast enough to spend the 30-day error budget within days"
               dashboard: pbp-cards
+              runbook: docs/runbooks/alerts/slo.md#sloburnfast
   # Every Faster Payment completes within 15 s: no alert, and the whole budget is left.
   - interval: 1m
     input_series:
@@ -35,3 +36,29 @@ tests:
         exp_samples:
           - labels: 'slo:error_budget_remaining:ratio{slo="fps-completion", journey="PAY"}'
             value: 1
+  # Operational resilience: 10% of Faster Payments slower than 15 s for 70 minutes. "Make a payment" is disrupted
+  # throughout, so at 70 minutes it has passed half its 120-minute impact tolerance, but not the whole of it.
+  - interval: 1m
+    input_series:
+      - series: 'pbp_payment_completion_seconds_count{type="FPS"}'
+        values: '0+20x90'
+      - series: 'pbp_payment_completion_seconds_bucket{type="FPS",le="15.0"}'
+        values: '0+18x90'
+    alert_rule_test:
+      - eval_time: 70m
+        alertname: IbsHalfTolerance
+        exp_alerts:
+          - exp_labels: { severity: page, ibs: make-a-payment }
+            exp_annotations:
+              summary: "Make a payment has been disrupted for 60 minutes, half its impact tolerance"
+              dashboard: pbp-journeys
+              runbook: docs/runbooks/alerts/slo.md#ibshalftolerance
+      - eval_time: 70m
+        alertname: IbsToleranceBreached
+        exp_alerts: []
+    promql_expr_test:
+      - expr: ibs:disrupted{ibs="pay-by-card"}
+        eval_time: 70m
+        exp_samples:
+          - labels: 'ibs:disrupted{ibs="pay-by-card"}'
+            value: 0

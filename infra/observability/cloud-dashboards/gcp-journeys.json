@@ -1,0 +1,637 @@
+{
+  "displayName": "PBP \u00b7 Journey SLOs",
+  "mosaicLayout": {
+    "columns": 48,
+    "tiles": [
+      {
+        "xPos": 0,
+        "yPos": 0,
+        "width": 48,
+        "height": 2,
+        "widget": {
+          "title": "Journey SLOs: error budget left over 30 days",
+          "sectionHeader": {
+            "dividerBelow": true
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 2,
+        "width": 8,
+        "height": 10,
+        "widget": {
+          "title": "PAY \u00b7 Faster Payments complete within 15 s",
+          "scorecard": {
+            "timeSeriesQuery": {
+              "prometheusQuery": "slo:error_budget_remaining:ratio{slo=\"fps-completion\"}",
+              "unitOverride": "1"
+            },
+            "thresholds": [
+              {
+                "value": 0,
+                "color": "RED",
+                "direction": "BELOW"
+              },
+              {
+                "value": 0.25,
+                "color": "YELLOW",
+                "direction": "BELOW"
+              }
+            ],
+            "sparkChartView": {
+              "sparkChartType": "SPARK_LINE"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 8,
+        "yPos": 2,
+        "width": 8,
+        "height": 10,
+        "widget": {
+          "title": "PAY \u00b7 Outbound payments processed without a technical failure",
+          "scorecard": {
+            "timeSeriesQuery": {
+              "prometheusQuery": "slo:error_budget_remaining:ratio{slo=\"payments-processing\"}",
+              "unitOverride": "1"
+            },
+            "thresholds": [
+              {
+                "value": 0,
+                "color": "RED",
+                "direction": "BELOW"
+              },
+              {
+                "value": 0.25,
+                "color": "YELLOW",
+                "direction": "BELOW"
+              }
+            ],
+            "sparkChartView": {
+              "sparkChartType": "SPARK_LINE"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 16,
+        "yPos": 2,
+        "width": 8,
+        "height": 10,
+        "widget": {
+          "title": "TXN \u00b7 Card authorisations answered within 2 s",
+          "scorecard": {
+            "timeSeriesQuery": {
+              "prometheusQuery": "slo:error_budget_remaining:ratio{slo=\"card-auth-latency\"}",
+              "unitOverride": "1"
+            },
+            "thresholds": [
+              {
+                "value": 0,
+                "color": "RED",
+                "direction": "BELOW"
+              },
+              {
+                "value": 0.25,
+                "color": "YELLOW",
+                "direction": "BELOW"
+              }
+            ],
+            "sparkChartView": {
+              "sparkChartType": "SPARK_LINE"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 2,
+        "width": 8,
+        "height": 10,
+        "widget": {
+          "title": "TXN \u00b7 Card authorisations not declined for a technical fault",
+          "scorecard": {
+            "timeSeriesQuery": {
+              "prometheusQuery": "slo:error_budget_remaining:ratio{slo=\"card-auth-availability\"}",
+              "unitOverride": "1"
+            },
+            "thresholds": [
+              {
+                "value": 0,
+                "color": "RED",
+                "direction": "BELOW"
+              },
+              {
+                "value": 0.25,
+                "color": "YELLOW",
+                "direction": "BELOW"
+              }
+            ],
+            "sparkChartView": {
+              "sparkChartType": "SPARK_LINE"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 32,
+        "yPos": 2,
+        "width": 8,
+        "height": 10,
+        "widget": {
+          "title": "ONB \u00b7 Onboarding reaches a decision without a technical failure",
+          "scorecard": {
+            "timeSeriesQuery": {
+              "prometheusQuery": "slo:error_budget_remaining:ratio{slo=\"onboarding-decided\"}",
+              "unitOverride": "1"
+            },
+            "thresholds": [
+              {
+                "value": 0,
+                "color": "RED",
+                "direction": "BELOW"
+              },
+              {
+                "value": 0.25,
+                "color": "YELLOW",
+                "direction": "BELOW"
+              }
+            ],
+            "sparkChartView": {
+              "sparkChartType": "SPARK_LINE"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 40,
+        "yPos": 2,
+        "width": 8,
+        "height": 10,
+        "widget": {
+          "title": "SLOs paging now",
+          "scorecard": {
+            "timeSeriesQuery": {
+              "prometheusQuery": "count((slo:error_ratio:rate1h / on (slo) (1 - slo:objective:ratio) > 14.4) and on (slo) (slo:error_ratio:rate5m / on (slo) (1 - slo:objective:ratio) > 14.4)) or vector(0)",
+              "unitOverride": "1"
+            },
+            "thresholds": [
+              {
+                "value": 1,
+                "color": "RED",
+                "direction": "ABOVE"
+              }
+            ],
+            "sparkChartView": {
+              "sparkChartType": "SPARK_LINE"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 12,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Error budget left (30 days)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "slo:error_budget_remaining:ratio",
+                  "unitOverride": "1"
+                },
+                "plotType": "LINE"
+              }
+            ],
+            "thresholds": [
+              {
+                "value": 0
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 12,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Burn rate (1 hour)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "slo:error_ratio:rate1h / on (slo) (1 - slo:objective:ratio)",
+                  "unitOverride": "1"
+                },
+                "plotType": "LINE"
+              }
+            ],
+            "thresholds": [
+              {
+                "value": 14.4
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 28,
+        "width": 48,
+        "height": 14,
+        "widget": {
+          "title": "SLOs now",
+          "timeSeriesTable": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "slo:error_budget_remaining:ratio",
+                  "unitOverride": "1"
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 42,
+        "width": 48,
+        "height": 2,
+        "widget": {
+          "title": "Partner health (adapter to partner)",
+          "sectionHeader": {
+            "dividerBelow": true
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 44,
+        "width": 16,
+        "height": 16,
+        "widget": {
+          "title": "Partner error ratio",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (application) (rate(http_client_requests_seconds_count{application=~\".+-adapter\", outcome!=\"SUCCESS\"}[5m])) / sum by (application) (rate(http_client_requests_seconds_count{application=~\".+-adapter\"}[5m]))",
+                  "unitOverride": "1"
+                },
+                "plotType": "LINE"
+              }
+            ],
+            "thresholds": [],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 16,
+        "yPos": 44,
+        "width": 16,
+        "height": 16,
+        "widget": {
+          "title": "Partner p95",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "histogram_quantile(0.95, sum by (le, application) (rate(http_client_requests_seconds_bucket{application=~\".+-adapter\"}[5m])))",
+                  "unitOverride": "s"
+                },
+                "plotType": "LINE"
+              }
+            ],
+            "thresholds": [],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 32,
+        "yPos": 44,
+        "width": 16,
+        "height": 16,
+        "widget": {
+          "title": "Partner calls /s",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (application) (rate(http_client_requests_seconds_count{application=~\".+-adapter\"}[5m]))",
+                  "unitOverride": "1/s"
+                },
+                "plotType": "LINE"
+              }
+            ],
+            "thresholds": [],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 60,
+        "width": 48,
+        "height": 2,
+        "widget": {
+          "title": "Operational resilience: disruption against impact tolerance",
+          "sectionHeader": {
+            "dividerBelow": true
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 62,
+        "width": 16,
+        "height": 10,
+        "widget": {
+          "title": "Make a payment \u00b7 disrupted in the last 24 h (tolerance 120 min)",
+          "scorecard": {
+            "timeSeriesQuery": {
+              "prometheusQuery": "ibs:disrupted_minutes:24h{ibs=\"make-a-payment\"}",
+              "unitOverride": "min"
+            },
+            "thresholds": [
+              {
+                "value": 60,
+                "color": "YELLOW",
+                "direction": "ABOVE"
+              },
+              {
+                "value": 120,
+                "color": "RED",
+                "direction": "ABOVE"
+              }
+            ],
+            "sparkChartView": {
+              "sparkChartType": "SPARK_LINE"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 16,
+        "yPos": 62,
+        "width": 16,
+        "height": 10,
+        "widget": {
+          "title": "Pay by card \u00b7 disrupted in the last 24 h (tolerance 60 min)",
+          "scorecard": {
+            "timeSeriesQuery": {
+              "prometheusQuery": "ibs:disrupted_minutes:24h{ibs=\"pay-by-card\"}",
+              "unitOverride": "min"
+            },
+            "thresholds": [
+              {
+                "value": 30,
+                "color": "YELLOW",
+                "direction": "ABOVE"
+              },
+              {
+                "value": 60,
+                "color": "RED",
+                "direction": "ABOVE"
+              }
+            ],
+            "sparkChartView": {
+              "sparkChartType": "SPARK_LINE"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 32,
+        "yPos": 62,
+        "width": 16,
+        "height": 10,
+        "widget": {
+          "title": "Open an account \u00b7 disrupted in the last 24 h (tolerance 1440 min)",
+          "scorecard": {
+            "timeSeriesQuery": {
+              "prometheusQuery": "ibs:disrupted_minutes:24h{ibs=\"open-an-account\"}",
+              "unitOverride": "min"
+            },
+            "thresholds": [
+              {
+                "value": 720,
+                "color": "YELLOW",
+                "direction": "ABOVE"
+              },
+              {
+                "value": 1440,
+                "color": "RED",
+                "direction": "ABOVE"
+              }
+            ],
+            "sparkChartView": {
+              "sparkChartType": "SPARK_LINE"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 72,
+        "width": 48,
+        "height": 12,
+        "widget": {
+          "title": "Important business services disrupted (1 = disrupted)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "ibs:disrupted",
+                  "unitOverride": "1"
+                },
+                "plotType": "LINE"
+              }
+            ],
+            "thresholds": [],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 84,
+        "width": 48,
+        "height": 2,
+        "widget": {
+          "title": "Money in motion",
+          "sectionHeader": {
+            "dividerBelow": true
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 86,
+        "width": 12,
+        "height": 8,
+        "widget": {
+          "title": "Open payments",
+          "scorecard": {
+            "timeSeriesQuery": {
+              "prometheusQuery": "sum(max without (instance, service) (pbp_payments_open)) or vector(0)",
+              "unitOverride": "1"
+            },
+            "thresholds": [],
+            "sparkChartView": {
+              "sparkChartType": "SPARK_LINE"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 12,
+        "yPos": 86,
+        "width": 12,
+        "height": 8,
+        "widget": {
+          "title": "Oldest open payment",
+          "scorecard": {
+            "timeSeriesQuery": {
+              "prometheusQuery": "max(pbp_payments_oldest_seconds) or vector(0)",
+              "unitOverride": "s"
+            },
+            "thresholds": [
+              {
+                "value": 900,
+                "color": "RED",
+                "direction": "ABOVE"
+              }
+            ],
+            "sparkChartView": {
+              "sparkChartType": "SPARK_LINE"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 86,
+        "width": 12,
+        "height": 8,
+        "widget": {
+          "title": "Messages dead-lettered (24 h)",
+          "scorecard": {
+            "timeSeriesQuery": {
+              "prometheusQuery": "sum(increase(kafka_topic_partition_current_offset{topic=~\".+\\\\.DLT\"}[24h])) or vector(0)",
+              "unitOverride": "1"
+            },
+            "thresholds": [
+              {
+                "value": 1,
+                "color": "RED",
+                "direction": "ABOVE"
+              }
+            ],
+            "sparkChartView": {
+              "sparkChartType": "SPARK_LINE"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 36,
+        "yPos": 86,
+        "width": 12,
+        "height": 8,
+        "widget": {
+          "title": "Reconciliation breaks open",
+          "scorecard": {
+            "timeSeriesQuery": {
+              "prometheusQuery": "sum(pbp_recon_exceptions_open) or vector(0)",
+              "unitOverride": "1"
+            },
+            "thresholds": [
+              {
+                "value": 1,
+                "color": "RED",
+                "direction": "ABOVE"
+              }
+            ],
+            "sparkChartView": {
+              "sparkChartType": "SPARK_LINE"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 94,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Open sagas by step",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "max without (instance, service) (pbp_sagas_open)",
+                  "unitOverride": "1"
+                },
+                "plotType": "STACKED_AREA"
+              }
+            ],
+            "thresholds": [],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 94,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Oldest payment in its status",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "max without (instance, service) (pbp_payments_oldest_seconds)",
+                  "unitOverride": "s"
+                },
+                "plotType": "LINE"
+              }
+            ],
+            "thresholds": [],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      }
+    ]
+  },
+  "labels": {
+    "sbp-o11y": ""
+  }
+}

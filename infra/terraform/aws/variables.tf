@@ -78,3 +78,15 @@ variable "services" {
     "atfinity-adapter", "credit-adapter", "recon-service", "vendor-simulator", "web",
   ]
 }
+
+variable "o11y_native_backend" {
+  description = "SBP-O11y on AWS X-Ray and CloudWatch instead of the in-cluster open-source stack (observability.tf)."
+  type        = bool
+  default     = false
+}
+
+variable "o11y_retention_days" {
+  description = "How long CloudWatch keeps SBP-O11y metrics: set to what the market's regulation and the bank's audit policy require."
+  type        = number
+  default     = 90
+}

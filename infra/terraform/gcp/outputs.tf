@@ -67,3 +67,13 @@ output "ssl_policy_name" {
   description = "values-gcp.yaml gcp.sslPolicy"
   value       = google_compute_ssl_policy.tls.name
 }
+
+output "otel_collector_service_account" {
+  description = "Annotate the collector's Kubernetes service account with iam.gke.io/gcp-service-account (o11y_native_backend only)."
+  value       = try(google_service_account.otel_collector[0].email, null)
+}
+
+output "journey_dashboard_id" {
+  description = "The SBP-O11y journey SLO dashboard in Cloud Monitoring (o11y_native_backend only)."
+  value       = try(google_monitoring_dashboard.journeys[0].id, null)
+}

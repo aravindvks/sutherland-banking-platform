@@ -10,7 +10,7 @@ endif
 
 COMPOSE = docker compose -f infra/compose/docker-compose.yml
 
-.PHONY: build test infra up down logs smoke clean dashboards slo-rules
+.PHONY: build test infra up down logs smoke clean dashboards slo-rules demo-trace
 
 build:            ## Compile and package every service
 	./gradlew bootJar
@@ -36,11 +36,15 @@ logs:             ## Follow service logs
 smoke:            ## End-to-end check of every flow, including traces, metrics and logs
 	./scripts/smoke.sh
 
+demo-trace:       ## Experience Centre demo: one payment, traced end to end and printed as a timeline, with Grafana links
+	./scripts/demo-trace-payment.sh
+
 dashboards:       ## Regenerate the Grafana dashboards from infra/observability/grafana/generate_dashboards.py
 	python3 infra/observability/grafana/generate_dashboards.py
 
-slo-rules:        ## Regenerate infra/observability/prometheus/slo-rules.yml from infra/observability/slo/generate_slo_rules.py
+slo-rules:        ## Regenerate slo-rules.yml and the dashboards (the journey SLO board reads the same SLO list)
 	python3 infra/observability/slo/generate_slo_rules.py
+	python3 infra/observability/grafana/generate_dashboards.py
 
 clean:            ## Stop everything and delete the database volume
 	$(COMPOSE) --profile apps down -v

@@ -58,6 +58,7 @@ groups:
         annotations:
           summary: "Faster Payments complete within 15 s: failures are burning the error budget fast enough to spend the 30-day error budget within days"
           dashboard: pbp-payments
+          runbook: docs/runbooks/alerts/slo.md#sloburnfast
       - alert: SloBurnSlow
         expr: |
           (slo:error_ratio:rate1d{slo="fps-completion"} > 3 * 0.005 and slo:error_ratio:rate2h{slo="fps-completion"} > 3 * 0.005)
@@ -67,6 +68,7 @@ groups:
         annotations:
           summary: "Faster Payments complete within 15 s: failures are burning the error budget faster than the 30-day error budget allows"
           dashboard: pbp-payments
+          runbook: docs/runbooks/alerts/slo.md#sloburnslow
   - name: slo-payments-processing
     rules:
       - record: slo:error_ratio:rate5m
@@ -124,6 +126,7 @@ groups:
         annotations:
           summary: "Outbound payments processed without a technical failure: failures are burning the error budget fast enough to spend the 30-day error budget within days"
           dashboard: pbp-payments
+          runbook: docs/runbooks/alerts/slo.md#sloburnfast
       - alert: SloBurnSlow
         expr: |
           (slo:error_ratio:rate1d{slo="payments-processing"} > 3 * 0.005 and slo:error_ratio:rate2h{slo="payments-processing"} > 3 * 0.005)
@@ -133,6 +136,7 @@ groups:
         annotations:
           summary: "Outbound payments processed without a technical failure: failures are burning the error budget faster than the 30-day error budget allows"
           dashboard: pbp-payments
+          runbook: docs/runbooks/alerts/slo.md#sloburnslow
   - name: slo-card-auth-latency
     rules:
       - record: slo:error_ratio:rate5m
@@ -190,6 +194,7 @@ groups:
         annotations:
           summary: "Card authorisations answered within 2 s: failures are burning the error budget fast enough to spend the 30-day error budget within days"
           dashboard: pbp-cards
+          runbook: docs/runbooks/alerts/slo.md#sloburnfast
       - alert: SloBurnSlow
         expr: |
           (slo:error_ratio:rate1d{slo="card-auth-latency"} > 3 * 0.001 and slo:error_ratio:rate2h{slo="card-auth-latency"} > 3 * 0.001)
@@ -199,6 +204,7 @@ groups:
         annotations:
           summary: "Card authorisations answered within 2 s: failures are burning the error budget faster than the 30-day error budget allows"
           dashboard: pbp-cards
+          runbook: docs/runbooks/alerts/slo.md#sloburnslow
   - name: slo-card-auth-availability
     rules:
       - record: slo:error_ratio:rate5m
@@ -256,6 +262,7 @@ groups:
         annotations:
           summary: "Card authorisations not declined for a technical fault: failures are burning the error budget fast enough to spend the 30-day error budget within days"
           dashboard: pbp-cards
+          runbook: docs/runbooks/alerts/slo.md#sloburnfast
       - alert: SloBurnSlow
         expr: |
           (slo:error_ratio:rate1d{slo="card-auth-availability"} > 3 * 0.0005 and slo:error_ratio:rate2h{slo="card-auth-availability"} > 3 * 0.0005)
@@ -265,6 +272,7 @@ groups:
         annotations:
           summary: "Card authorisations not declined for a technical fault: failures are burning the error budget faster than the 30-day error budget allows"
           dashboard: pbp-cards
+          runbook: docs/runbooks/alerts/slo.md#sloburnslow
   - name: slo-onboarding-decided
     rules:
       - record: slo:error_ratio:rate5m
@@ -322,6 +330,7 @@ groups:
         annotations:
           summary: "Onboarding reaches a decision without a technical failure: failures are burning the error budget fast enough to spend the 30-day error budget within days"
           dashboard: pbp-onboarding
+          runbook: docs/runbooks/alerts/slo.md#sloburnfast
       - alert: SloBurnSlow
         expr: |
           (slo:error_ratio:rate1d{slo="onboarding-decided"} > 3 * 0.01 and slo:error_ratio:rate2h{slo="onboarding-decided"} > 3 * 0.01)
@@ -331,3 +340,79 @@ groups:
         annotations:
           summary: "Onboarding reaches a decision without a technical failure: failures are burning the error budget faster than the 30-day error budget allows"
           dashboard: pbp-onboarding
+          runbook: docs/runbooks/alerts/slo.md#sloburnslow
+  - name: ibs-make-a-payment
+    rules:
+      - record: ibs:disrupted
+        expr: max(slo:error_ratio:rate5m{slo=~"fps-completion|payments-processing"} > bool 0.05) or vector(0)
+        labels: { ibs: make-a-payment }
+      - record: ibs:impact_tolerance:minutes
+        expr: vector(120)
+        labels: { ibs: make-a-payment }
+      - record: ibs:disrupted_minutes:24h
+        expr: avg_over_time(ibs:disrupted{ibs="make-a-payment"}[24h]) * 1440
+        labels: { ibs: make-a-payment }
+      - alert: IbsHalfTolerance
+        expr: min_over_time(ibs:disrupted{ibs="make-a-payment"}[60m]) == 1
+        labels: { severity: page, ibs: make-a-payment }
+        annotations:
+          summary: "Make a payment has been disrupted for 60 minutes, half its impact tolerance"
+          dashboard: pbp-journeys
+          runbook: docs/runbooks/alerts/slo.md#ibshalftolerance
+      - alert: IbsToleranceBreached
+        expr: min_over_time(ibs:disrupted{ibs="make-a-payment"}[120m]) == 1
+        labels: { severity: page, ibs: make-a-payment }
+        annotations:
+          summary: "Make a payment has been disrupted for 120 minutes: its impact tolerance is breached"
+          dashboard: pbp-journeys
+          runbook: docs/runbooks/alerts/slo.md#ibstolerancebreached
+  - name: ibs-pay-by-card
+    rules:
+      - record: ibs:disrupted
+        expr: max(slo:error_ratio:rate5m{slo=~"card-auth-latency|card-auth-availability"} > bool 0.05) or vector(0)
+        labels: { ibs: pay-by-card }
+      - record: ibs:impact_tolerance:minutes
+        expr: vector(60)
+        labels: { ibs: pay-by-card }
+      - record: ibs:disrupted_minutes:24h
+        expr: avg_over_time(ibs:disrupted{ibs="pay-by-card"}[24h]) * 1440
+        labels: { ibs: pay-by-card }
+      - alert: IbsHalfTolerance
+        expr: min_over_time(ibs:disrupted{ibs="pay-by-card"}[30m]) == 1
+        labels: { severity: page, ibs: pay-by-card }
+        annotations:
+          summary: "Pay by card has been disrupted for 30 minutes, half its impact tolerance"
+          dashboard: pbp-journeys
+          runbook: docs/runbooks/alerts/slo.md#ibshalftolerance
+      - alert: IbsToleranceBreached
+        expr: min_over_time(ibs:disrupted{ibs="pay-by-card"}[60m]) == 1
+        labels: { severity: page, ibs: pay-by-card }
+        annotations:
+          summary: "Pay by card has been disrupted for 60 minutes: its impact tolerance is breached"
+          dashboard: pbp-journeys
+          runbook: docs/runbooks/alerts/slo.md#ibstolerancebreached
+  - name: ibs-open-an-account
+    rules:
+      - record: ibs:disrupted
+        expr: max(slo:error_ratio:rate5m{slo=~"onboarding-decided"} > bool 0.05) or vector(0)
+        labels: { ibs: open-an-account }
+      - record: ibs:impact_tolerance:minutes
+        expr: vector(1440)
+        labels: { ibs: open-an-account }
+      - record: ibs:disrupted_minutes:24h
+        expr: avg_over_time(ibs:disrupted{ibs="open-an-account"}[24h]) * 1440
+        labels: { ibs: open-an-account }
+      - alert: IbsHalfTolerance
+        expr: min_over_time(ibs:disrupted{ibs="open-an-account"}[720m]) == 1
+        labels: { severity: page, ibs: open-an-account }
+        annotations:
+          summary: "Open an account has been disrupted for 720 minutes, half its impact tolerance"
+          dashboard: pbp-journeys
+          runbook: docs/runbooks/alerts/slo.md#ibshalftolerance
+      - alert: IbsToleranceBreached
+        expr: min_over_time(ibs:disrupted{ibs="open-an-account"}[1440m]) == 1
+        labels: { severity: page, ibs: open-an-account }
+        annotations:
+          summary: "Open an account has been disrupted for 1440 minutes: its impact tolerance is breached"
+          dashboard: pbp-journeys
+          runbook: docs/runbooks/alerts/slo.md#ibstolerancebreached

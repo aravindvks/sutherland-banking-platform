@@ -7,6 +7,12 @@ except the log panels (Loki). Traces are opened from Tempo via exemplars and the
 """
 import json
 import pathlib
+import sys
+
+sys.dont_write_bytecode = True  # no __pycache__ in the repo from the import below
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "slo"))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "cloud-dashboards"))
+from generate_slo_rules import SLOS, FAST, IBS  # noqa: E402  (one list of SLOs for the rules and the dashboard)
 
 PROM = {"type": "prometheus", "uid": "prometheus"}
 LOKI = {"type": "loki", "uid": "loki"}
@@ -54,11 +60,12 @@ class Board:
                    "options": {"legend": {"displayMode": "table", "placement": "right", "calcs": ["lastNotNull"]},
                                "tooltip": {"mode": "multi"}}})
 
-    def stat(self, title, expr, unit="short", w=4, h=4, red_above=None, desc=""):
-        steps = [{"color": "green", "value": None}]
-        if red_above is not None:
-            steps.append({"color": "red", "value": red_above})
-        self._add({"type": "stat", "title": title, "description": desc, "datasource": PROM,
+    def stat(self, title, expr, unit="short", w=4, h=4, red_above=None, desc="", steps=None, links=()):
+        if steps is None:
+            steps = [{"color": "green", "value": None}]
+            if red_above is not None:
+                steps.append({"color": "red", "value": red_above})
+        self._add({"type": "stat", "title": title, "description": desc, "datasource": PROM, **({"links": list(links)} if links else {}),
                    "gridPos": self._place(w, h), "targets": _targets([(expr, "")]),
                    "fieldConfig": {"defaults": {"unit": unit, "thresholds": {"mode": "absolute", "steps": steps}},
                                    "overrides": []},
@@ -282,8 +289,58 @@ plat.ts("GC pause /s", [('sum by (application) (rate(jvm_gc_pause_seconds_sum{ap
 plat.row("Errors in the logs")
 plat.logs("WARN and ERROR lines", '{service=~".+", level=~"WARN|ERROR"}')
 
+# ---------------------------------------------------------------- journeys (SBP-O11y banking layer)
+jour = Board("pbp-journeys", "PBP · Journey SLOs",
+             "SBP-O11y banking layer: each customer journey against its target, partner health and money in motion. "
+             "SLOs come from infra/observability/slo/generate_slo_rules.py; targets are placeholders until the bank agrees them.")
+jour.row("Journey SLOs: error budget left over 30 days")
+for slo in SLOS:
+    jour.stat(f'{slo["journey"]} · {slo["name"]}', f'slo:error_budget_remaining:ratio{{slo="{slo["id"]}"}}',
+              unit="percentunit", w=4, h=5,
+              desc=f'Target {slo["objective"] * 100:g}% over 30 days. Below 0 the budget is spent. Click through for the flow dashboard.',
+              steps=[{"color": "red", "value": None}, {"color": "orange", "value": 0}, {"color": "green", "value": 0.25}],
+              links=[{"title": "Flow dashboard", "url": f'/d/{slo["dashboard"]}'}])
+jour.stat("SLOs paging now", 'count(ALERTS{alertname="SloBurnFast", alertstate="firing"}) or vector(0)', w=4, h=5, red_above=1,
+          desc="SloBurnFast alerts firing: the error budget would be gone within days at this rate.")
+fast_rate = FAST[0][2]
+jour.ts("Error budget left (30 days)", [("slo:error_budget_remaining:ratio", "{{journey}} {{slo}}")], unit="percentunit",
+        thresholds=[{"color": "red", "value": None}, {"color": "green", "value": 0}])
+jour.ts("Burn rate (1 hour)", [("slo:error_ratio:rate1h / on (slo) (1 - slo:objective:ratio)", "{{journey}} {{slo}}")],
+        thresholds=[{"color": "green", "value": None}, {"color": "red", "value": fast_rate}],
+        desc=f"1 means the budget lasts exactly 30 days. Above {fast_rate:g} (with the 5-minute window too) pages.")
+jour.table("SLOs now", 'slo:error_budget_remaining:ratio', w=24, h=7,
+           desc="Error budget left for every SLO. Targets: slo:objective:ratio.")
+jour.row("Partner health (adapter to partner)")
+jour.ts("Partner error ratio", [('sum by (application) (rate(http_client_requests_seconds_count{application=~".+-adapter", outcome!="SUCCESS"}[5m]))'
+                                 ' / sum by (application) (rate(http_client_requests_seconds_count{application=~".+-adapter"}[5m]))', "{{application}}")],
+        unit="percentunit", w=8, desc="Share of calls to each partner that did not succeed.")
+jour.ts("Partner p95", [(p(0.95, "http_client_requests_seconds", "application", where='application=~".+-adapter"'), "{{application}}")], unit="s", w=8)
+jour.ts("Partner calls /s", [('sum by (application) (rate(http_client_requests_seconds_count{application=~".+-adapter"}[5m]))', "{{application}}")],
+        unit="reqps", w=8)
+jour.row("Operational resilience: disruption against impact tolerance")
+for svc in IBS:
+    tol = svc["tolerance_minutes"]
+    jour.stat(f'{svc["name"]} · disrupted in the last 24 h (tolerance {tol} min)', f'ibs:disrupted_minutes:24h{{ibs="{svc["id"]}"}}',
+              unit="m", w=8, h=5,
+              desc=f'Minutes in the last 24 hours when more than {svc["disrupted_above"] * 100:g}% of requests of one of its SLOs '
+                   f'({", ".join(svc["slos"])}) failed. Amber at half the impact tolerance, red at the tolerance. '
+                   'IbsHalfTolerance and IbsToleranceBreached page on continuous disruption.',
+              steps=[{"color": "green", "value": None}, {"color": "orange", "value": tol // 2}, {"color": "red", "value": tol}])
+jour.ts("Important business services disrupted (1 = disrupted)", [("ibs:disrupted", "{{ibs}}")], w=24, h=6,
+        desc="A service is disrupted in any 5-minute window where one of its SLOs fails more than its disruption threshold.")
+jour.row("Money in motion")
+jour.stat("Open payments", 'sum(max without (instance, service) (pbp_payments_open)) or vector(0)', w=6)
+jour.stat("Oldest open payment", 'max(pbp_payments_oldest_seconds) or vector(0)', unit="s", w=6, red_above=900)
+jour.stat("Messages dead-lettered (24 h)", 'sum(increase(kafka_topic_partition_current_offset{topic=~".+\\\\.DLT"}[24h])) or vector(0)', w=6, red_above=1)
+jour.stat("Reconciliation breaks open", 'sum(pbp_recon_exceptions_open) or vector(0)', w=6, red_above=1)
+jour.ts("Open sagas by step", [('max without (instance, service) (pbp_sagas_open)', "{{saga}} {{step}}")], stack=True)
+jour.ts("Oldest payment in its status", [('max without (instance, service) (pbp_payments_oldest_seconds)', "{{type}} {{status}}")], unit="s")
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
-    for board in (overview, pay, cards, cred, sched, onb, rec, plat):
+    for board in (overview, pay, cards, cred, sched, onb, rec, plat, jour):
         (OUT / f"{board.uid}.json").write_text(json.dumps(board.json(), indent=2) + "\n")
         print("wrote", board.uid, len(board.panels), "panels")
+    # The same journey board for Google Cloud Monitoring (cloud-dashboards/), converted from the JSON just written.
+    from generate_gcp_dashboard import generate as generate_gcp  # noqa: E402
+    generate_gcp()

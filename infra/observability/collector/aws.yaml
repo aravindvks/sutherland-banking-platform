@@ -7,7 +7,7 @@ exporters:
   awsemf:
     region: ${env:AWS_REGION}
     namespace: SBP
-    log_group_name: /sbp/metrics
+    log_group_name: ${env:PBP_EMF_LOG_GROUP:-/sbp/metrics}   # terraform output metrics_log_group
     dimension_rollup_option: NoDimensionRollup
 
 service:
