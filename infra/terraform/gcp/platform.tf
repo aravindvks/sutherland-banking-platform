@@ -399,6 +399,27 @@ resource "google_service_account_iam_member" "external_secrets" {
   depends_on         = [google_container_cluster.gke] # the workload identity pool exists once the cluster does
 }
 
+# SBP Deployment Services: Argo CD's read-only Git token. Terraform creates the secret and its access, never its
+# value: a person adds the value (gcloud secrets versions add), so the token is not in Terraform state.
+resource "google_secret_manager_secret" "sbp_git_read_token" {
+  secret_id = "${local.name}-sbp-git-read-token"
+
+  replication {
+    user_managed {
+      replicas {
+        location = var.region
+      }
+    }
+  }
+  depends_on = [google_project_service.api]
+}
+
+resource "google_secret_manager_secret_iam_member" "sbp_git_read_token" {
+  secret_id = google_secret_manager_secret.sbp_git_read_token.id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${google_service_account.external_secrets.email}"
+}
+
 # ---------- Cloud Storage: documents, settlement files, recon reports, archive ----------
 
 resource "google_storage_bucket" "bucket" {
@@ -447,6 +468,27 @@ resource "google_artifact_registry_repository" "pbp" {
   format        = "DOCKER"
   description   = "Sutherland Banking Platform images"
   depends_on    = [google_project_service.api]
+}
+
+# SBP Deployment Services: the hub chart, packaged per release (Helm charts are OCI artifacts in a DOCKER
+# repository). Immutable tags: a release version is never overwritten. The operator mints short-lived tokens
+# to read it for Argo CD, so no registry key is stored anywhere.
+resource "google_artifact_registry_repository" "charts" {
+  location      = var.region
+  repository_id = "sbp-charts"
+  format        = "DOCKER"
+  description   = "SBP hub chart, packaged per release"
+  docker_config {
+    immutable_tags = true
+  }
+  depends_on = [google_project_service.api]
+}
+
+resource "google_artifact_registry_repository_iam_member" "charts_reader" {
+  location   = google_artifact_registry_repository.charts.location
+  repository = google_artifact_registry_repository.charts.name
+  role       = "roles/artifactregistry.reader"
+  member     = "serviceAccount:${google_service_account.external_secrets.email}"
 }
 
 # ---------- Public entry: global HTTPS load balancer (GKE Ingress) with Cloud Armor ----------
