@@ -39,8 +39,9 @@ smoke:            ## End-to-end check of every flow, including traces, metrics a
 dashboards:       ## Regenerate the Grafana dashboards from infra/observability/grafana/generate_dashboards.py
 	python3 infra/observability/grafana/generate_dashboards.py
 
-slo-rules:        ## Regenerate infra/observability/prometheus/slo-rules.yml from infra/observability/slo/generate_slo_rules.py
+slo-rules:        ## Regenerate slo-rules.yml and the dashboards (the journey SLO board reads the same SLO list)
 	python3 infra/observability/slo/generate_slo_rules.py
+	python3 infra/observability/grafana/generate_dashboards.py
 
 clean:            ## Stop everything and delete the database volume
 	$(COMPOSE) --profile apps down -v
