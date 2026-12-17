@@ -5,7 +5,9 @@
 **The SBP family.** This repository is the **SBP Integration Hub (SBP-IH)**: the integration layer of the
 Sutherland Banking Platform, which connects a bank's channels to its core banking, card and identity partners.
 Beside it are **SBP Quality Assurance (SBP-QA)**, the QA team's test tool, which tests any bank's integration from
-its bank profile, and **SBP-O11y**, observability on any cloud, built here under `infra/observability`. How to test
+its bank profile; **SBP O11y Services (SBP-O11y)**, observability on any cloud, built here under
+`infra/observability`; and **SBP Deployment Services (SBP-DS)**, which will deploy all three through Git and Argo CD
+(designed; its own repository, `sbp-deployment-services`, is not started). How to test
 everything end to end on a laptop, with the result to expect at each step: `docs/testing/end-to-end.md`.
 
 A UK real-time web bank on Oracle Cloud Infrastructure that integrates three vendor sandboxes:
