@@ -57,3 +57,23 @@ output "charts_registry" {
   description = "SBP Deployment Services: where the packaged hub chart is pushed (sbp-ds.yaml or env.yaml charts.url)."
   value       = "${data.aws_caller_identity.current.account_id}.dkr.ecr.${var.region}.amazonaws.com/sbp-charts"
 }
+
+output "vpc_id" {
+  description = "SBP Deployment Services: env.yaml aws.vpcId (the load balancer controller)."
+  value       = aws_vpc.main.id
+}
+
+output "web_certificate_arn" {
+  description = "SBP Deployment Services: env.yaml aws.webCertificateArn, when Terraform made the certificate (route53_zone_id)."
+  value       = try(aws_acm_certificate_validation.host["web"].certificate_arn, "")
+}
+
+output "ehi_certificate_arn" {
+  description = "SBP Deployment Services: env.yaml aws.ehiCertificateArn, when Terraform made the certificate (route53_zone_id)."
+  value       = try(aws_acm_certificate_validation.host["ehi"].certificate_arn, "")
+}
+
+output "lb_controller_role_arn" {
+  description = "The AWS Load Balancer Controller's role (Pod Identity, kube-system/aws-load-balancer-controller)."
+  value       = aws_iam_role.lb_controller.arn
+}

@@ -90,3 +90,39 @@ variable "o11y_retention_days" {
   type        = number
   default     = 90
 }
+
+variable "cluster_admin_arns" {
+  description = "IAM role or user ARNs given cluster admin on EKS (access entries): the people and pipelines that run the SBP-DS bootstrap. For SSO, the role ARN, not the session ARN."
+  type        = list(string)
+  default     = []
+}
+
+variable "route53_zone_id" {
+  description = "Route 53 hosted zone of web_hostname and ehi_hostname. Set it and Terraform requests and validates the ACM certificates; leave empty to do that by hand."
+  type        = string
+  default     = ""
+}
+
+variable "web_hostname" {
+  description = "Host name of the web entry, e.g. bank-dev.example.co.uk (ACM certificate, with route53_zone_id)."
+  type        = string
+  default     = ""
+}
+
+variable "ehi_hostname" {
+  description = "Host name of the card entry, e.g. ehi-dev.example.co.uk; empty without a card module (ACM certificate, with route53_zone_id)."
+  type        = string
+  default     = ""
+}
+
+variable "database_deletion_protection" {
+  description = "Deletion protection on the PostgreSQL instance. Keep true for production; false lets a test environment be destroyed in one step."
+  type        = bool
+  default     = true
+}
+
+variable "archive_object_lock" {
+  description = "7-year compliance-mode Object Lock on the archive bucket. Keep true for production (regulatory retention); false for a test environment, whose archive can then be deleted."
+  type        = bool
+  default     = true
+}
