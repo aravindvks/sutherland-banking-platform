@@ -15,3 +15,6 @@ ehi_hostname = "ehi-dev.example.co.uk"
 # Second apply, after uploading the certificates to the Key Vault:
 # web_certificate_secret_id = "https://pbp-dev-kv-xxxxxx.vault.azure.net/secrets/web-tls"
 # ehi_certificate_secret_id = "https://pbp-dev-kv-xxxxxx.vault.azure.net/secrets/ehi-tls"
+
+# SBP Deployment Services release workflow: the bank's environments repository may push images and the chart (OIDC, no keys).
+# release_github_repository = "aravindvks/sbp-env-sample-bank-uk"
