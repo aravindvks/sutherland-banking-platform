@@ -18,6 +18,7 @@ tests:
             exp_annotations:
               summary: "Card authorisations not declined for a technical fault: failures are burning the error budget fast enough to spend the 30-day error budget within days"
               dashboard: pbp-cards
+              runbook: docs/runbooks/alerts/slo.md#sloburnfast
   # Every Faster Payment completes within 15 s: no alert, and the whole budget is left.
   - interval: 1m
     input_series:
@@ -51,6 +52,7 @@ tests:
             exp_annotations:
               summary: "Make a payment has been disrupted for 60 minutes, half its impact tolerance"
               dashboard: pbp-journeys
+              runbook: docs/runbooks/alerts/slo.md#ibshalftolerance
       - eval_time: 70m
         alertname: IbsToleranceBreached
         exp_alerts: []
