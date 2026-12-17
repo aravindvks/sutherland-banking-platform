@@ -108,6 +108,7 @@ In the cluster, install the External Secrets Operator in the namespace `external
 | Buckets `pbp-<env>-documents-<account>`, `-settlement-`, `-recon-`, `-archive-` | Versioned; encrypted with the KMS key; all public access blocked | `aws_s3_bucket.bucket` and the three resources after it |
 | Bucket `pbp-<env>-archive-locked-<account>` | Object Lock in **compliance mode, 7 years** by default; versioned; public access blocked. In compliance mode nobody, not even the account root, can delete an object before its retention ends | `aws_s3_bucket.archive_locked` and its configuration |
 | ECR repositories `pbp/<image>` | One per image (bff, orchestrator, mapping-service, ehi-responder, essence-adapter, thredd-adapter, atfinity-adapter, credit-adapter, recon-service, vendor-simulator, web); scan on push; encrypted with the KMS key | `aws_ecr_repository.repo` |
+| ECR repository `sbp-charts/pbp` | The hub chart packaged per release for SBP Deployment Services; immutable versions; encrypted with the KMS key. The External Secrets role may mint ECR tokens and read this repository, so Argo CD pulls the chart with no stored key | `aws_ecr_repository.charts` |
 
 The deploy workflow pushes to OCIR only today (common runbook, section 10): push with `aws ecr get-login-password | docker login …` and `docker push`, then run `helm upgrade` by hand with `-f values-aws.yaml`.
 

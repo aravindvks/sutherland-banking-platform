@@ -135,6 +135,15 @@ data "aws_iam_policy_document" "external_secrets" {
     actions   = ["kms:Decrypt"]
     resources = [aws_kms_key.master.arn]
   }
+  # SBP Deployment Services: the operator mints short-lived ECR tokens so Argo CD can pull the packaged hub chart.
+  statement {
+    actions   = ["ecr:GetAuthorizationToken"]
+    resources = ["*"]
+  }
+  statement {
+    actions   = ["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer", "ecr:BatchCheckLayerAvailability"]
+    resources = [aws_ecr_repository.charts.arn]
+  }
 }
 
 resource "aws_iam_role_policy" "external_secrets" {
@@ -419,6 +428,18 @@ resource "aws_ecr_repository" "repo" {
   image_scanning_configuration {
     scan_on_push = true
   }
+
+  encryption_configuration {
+    encryption_type = "KMS"
+    kms_key         = aws_kms_key.master.arn
+  }
+}
+
+# The hub chart, packaged per release with its O11y files, for SBP Deployment Services (Argo CD pulls it).
+# Immutable: a release version is never overwritten.
+resource "aws_ecr_repository" "charts" {
+  name                 = "sbp-charts/pbp"
+  image_tag_mutability = "IMMUTABLE"
 
   encryption_configuration {
     encryption_type = "KMS"

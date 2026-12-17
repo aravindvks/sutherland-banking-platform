@@ -52,3 +52,8 @@ output "metrics_log_group" {
   description = "The collector's PBP_EMF_LOG_GROUP (o11y_native_backend only)."
   value       = try(aws_cloudwatch_log_group.metrics[0].name, null)
 }
+
+output "charts_registry" {
+  description = "SBP Deployment Services: where the packaged hub chart is pushed (sbp-ds.yaml or env.yaml charts.url)."
+  value       = "${data.aws_caller_identity.current.account_id}.dkr.ecr.${var.region}.amazonaws.com/sbp-charts"
+}

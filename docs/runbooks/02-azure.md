@@ -180,3 +180,8 @@ Two options, as in `values-azure.yaml`:
 | Entra ID application and groups or app roles | Section 10 |
 | Images pushed to ACR and `helm upgrade` by hand | The deploy workflow pushes to OCIR only (common runbook, section 10) |
 | Immutability policy locked | Lock it after testing (section 8) |
+
+
+## SBP Deployment Services
+
+The packaged hub chart goes to the same ACR under `sbp-charts/pbp` (output `charts_registry`). The External Secrets identity has `AcrPull` on the registry (`azurerm_role_assignment.external_secrets_acr`), so Argo CD pulls the chart with short-lived tokens and no stored key. SBP-DS needs the outputs `key_vault_uri`, `external_secrets_client_id`, `tenant_id` and `charts_registry` in the environment's `env.yaml`.

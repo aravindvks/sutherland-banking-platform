@@ -274,6 +274,13 @@ resource "azurerm_role_assignment" "external_secrets" {
   principal_id         = azurerm_user_assigned_identity.external_secrets.principal_id
 }
 
+# SBP Deployment Services: the operator mints short-lived ACR tokens so Argo CD can pull the packaged hub chart.
+resource "azurerm_role_assignment" "external_secrets_acr" {
+  scope                = azurerm_container_registry.acr.id
+  role_definition_name = "AcrPull"
+  principal_id         = azurerm_user_assigned_identity.external_secrets.principal_id
+}
+
 # ---------- Blob Storage: documents, settlement files, recon reports, archive ----------
 
 resource "azurerm_storage_account" "data" {
