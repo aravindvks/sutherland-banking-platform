@@ -2,6 +2,12 @@
 
 > **This repository is the platform's next version.** It began as a copy of `aravindvks/bank-prototype` (with its history), which is now frozen at the prototype: demo fixes only. New work happens here: feature modules (plug and play), cloud runbooks with one-click deploy, market packs for new regions, and disaster recovery. The local stack runs as the Compose project `sbp`, so its containers and volumes never mix with the prototype's `pbp`. Both use the same ports: run `make down` in one before `make up` in the other.
 
+**The SBP family.** This repository is the **SBP Integration Hub (SBP-IH)**: the integration layer of the
+Sutherland Banking Platform, which connects a bank's channels to its core banking, card and identity partners.
+Beside it are **SBP Quality Assurance (SBP-QA)**, the QA team's test tool, which tests any bank's integration from
+its bank profile, and **SBP-O11y**, observability on any cloud, built here under `infra/observability`. How to test
+everything end to end on a laptop, with the result to expect at each step: `docs/testing/end-to-end.md`.
+
 A UK real-time web bank on Oracle Cloud Infrastructure that integrates three vendor sandboxes:
 
 | Vendor | Role | Our component |
