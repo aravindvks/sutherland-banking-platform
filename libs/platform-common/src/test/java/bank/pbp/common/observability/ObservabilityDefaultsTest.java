@@ -84,4 +84,12 @@ class ObservabilityDefaultsTest {
         assertThat(FlowMetrics.label("Rejected by compliance: looks like fraud")).isEqualTo("OTHER");
         assertThat(FlowMetrics.label(null)).isEqualTo("NONE");
     }
+
+    @Test
+    void addsBucketsAtTheJourneySloThresholds() {
+        StandardEnvironment env = new StandardEnvironment();
+        new ObservabilityDefaults().postProcessEnvironment(env, null);
+        assertThat(env.getProperty("management.metrics.distribution.slo.pbp.payment.completion")).isEqualTo("15s");
+        assertThat(env.getProperty("management.metrics.distribution.slo.pbp.ehi.decision")).isEqualTo("2s");
+    }
 }

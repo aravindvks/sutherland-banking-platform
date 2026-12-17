@@ -1,0 +1,37 @@
+# promtool test rules slo-rules.test.yml: proves the generated burn-rate alerts fire, and stay quiet when healthy.
+rule_files:
+  - slo-rules.yml
+evaluation_interval: 1m
+tests:
+  # 10% of card authorisations declined with CORE_UNAVAILABLE: far over the 0.05% budget, so the fast burn pages.
+  - interval: 1m
+    input_series:
+      - series: 'pbp_ehi_decision_seconds_count{type="AUTHORISATION",reason="APPROVED"}'
+        values: '0+90x90'
+      - series: 'pbp_ehi_decision_seconds_count{type="AUTHORISATION",reason="CORE_UNAVAILABLE"}'
+        values: '0+10x90'
+    alert_rule_test:
+      - eval_time: 75m
+        alertname: SloBurnFast
+        exp_alerts:
+          - exp_labels: { severity: page, slo: card-auth-availability, journey: TXN }
+            exp_annotations:
+              summary: "Card authorisations not declined for a technical fault: failures are burning the error budget fast enough to spend the 30-day error budget within days"
+              dashboard: pbp-cards
+  # Every Faster Payment completes within 15 s: no alert, and the whole budget is left.
+  - interval: 1m
+    input_series:
+      - series: 'pbp_payment_completion_seconds_count{type="FPS"}'
+        values: '0+20x90'
+      - series: 'pbp_payment_completion_seconds_bucket{type="FPS",le="15.0"}'
+        values: '0+20x90'
+    alert_rule_test:
+      - eval_time: 75m
+        alertname: SloBurnFast
+        exp_alerts: []
+    promql_expr_test:
+      - expr: slo:error_budget_remaining:ratio{slo="fps-completion"}
+        eval_time: 75m
+        exp_samples:
+          - labels: 'slo:error_budget_remaining:ratio{slo="fps-completion", journey="PAY"}'
+            value: 1
