@@ -1,0 +1,22 @@
+# AWS backend (SBP-O11y design, Backend options): traces to AWS X-Ray, metrics to CloudWatch through EMF.
+# Use as a second config: otelcol-contrib --config=otel-collector.yaml --config=collector/aws.yaml
+# Needs AWS_REGION and an IAM role allowing xray:PutTraceSegments and logs:PutLogEvents (IRSA on EKS).
+exporters:
+  awsxray:
+    region: ${env:AWS_REGION}
+  awsemf:
+    region: ${env:AWS_REGION}
+    namespace: SBP
+    log_group_name: /sbp/metrics
+    dimension_rollup_option: NoDimensionRollup
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [attributes/scrub, transform/redact, batch]
+      exporters: [awsxray]
+    metrics:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [awsemf]

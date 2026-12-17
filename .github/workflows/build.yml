@@ -119,6 +119,14 @@ jobs:
             check rules /o/prometheus/alerts.yml 2>&1 | tee -a helm.log
           docker run --rm -v "$PWD/infra/observability:/o:ro" otel/opentelemetry-collector-contrib:0.111.0 \
             validate --config=/o/otel-collector.yaml 2>&1 | tee -a helm.log
+          # Each cloud backend file on top of the base (infra/observability/collector/README.md); placeholder values only.
+          for b in aws azure gcp oci; do
+            docker run --rm -v "$PWD/infra/observability:/o:ro" -e AWS_REGION=eu-west-2 -e GOOGLE_CLOUD_PROJECT=ci \
+              -e APPLICATIONINSIGHTS_CONNECTION_STRING="InstrumentationKey=00000000-0000-0000-0000-000000000000" \
+              -e OCI_APM_ENDPOINT=https://ci.example -e OCI_APM_DATA_KEY=ci \
+              otel/opentelemetry-collector-contrib:0.111.0 \
+              validate --config=/o/otel-collector.yaml --config=/o/collector/$b.yaml 2>&1 | tee -a helm.log
+          done
       - name: Report infrastructure errors
         if: failure()
         run: |
