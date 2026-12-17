@@ -48,7 +48,9 @@ config:
   SIM_ATFINITY_WEBHOOK_URL: http://atfinity-adapter:8086/hooks/atfinity
   SIM_THREDD_EHI_URL: http://ehi-responder:8083/ehi/v1/messages
   JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75"
-  # Observability (LLD section 15): traces to the in-cluster OpenTelemetry Collector, 10% sampled.
+  # Observability (LLD section 15): traces to the in-cluster OpenTelemetry Collector, 10% sampled at source.
+  # Once that collector runs infra/observability/otel-collector.yaml (collector/README.md, "On Kubernetes"),
+  # set this to "1.0": the collector then keeps every failed or slow trace and PBP_TRACE_KEEP_PERCENT of the rest.
   OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector.observability:4318"
   PBP_TRACE_SAMPLING: "0.1"
 

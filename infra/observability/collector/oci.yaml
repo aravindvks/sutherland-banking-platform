@@ -12,7 +12,7 @@ service:
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [attributes/scrub, transform/redact, batch]
+      processors: [attributes/scrub, transform/redact, tail_sampling, batch]
       exporters: [otlphttp/ociapm]
     metrics:
       receivers: [otlp]

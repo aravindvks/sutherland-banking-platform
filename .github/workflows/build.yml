@@ -145,6 +145,8 @@ jobs:
               otel/opentelemetry-collector-contrib:0.111.0 \
               validate --config=/o/otel-collector.yaml --config=/o/collector/$b.yaml 2>&1 | tee -a helm.log
           done
+          # Tail sampling keeps failed and slow traces and drops healthy ones at 0% (collector/README.md).
+          bash infra/observability/collector/test_tail_sampling.sh 2>&1 | tee -a helm.log
       - name: Report infrastructure errors
         if: failure()
         run: |

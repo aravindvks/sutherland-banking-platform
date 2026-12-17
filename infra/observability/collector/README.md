@@ -25,6 +25,36 @@ Every signal carries `pbp.market` and, when `PBP_BANK_CODE` is set, `pbp.bank` (
 traces, `market` and `bank` tags on metrics); spans also carry `pbp.journey` (ONB, PAY, CRD, TXN, CUS or
 REC) next to `pbp.correlation_id`. Any backend can slice by them.
 
+## Tail sampling
+
+The base keeps every trace that failed or took at least `PBP_TRACE_SLOW_MS` (default 2000), and
+`PBP_TRACE_KEEP_PERCENT` of the healthy ones (default 100, so locally and in CI nothing is dropped). The decision
+waits 10 s for the rest of the trace. In production set `PBP_TRACE_KEEP_PERCENT` to 10 or lower, and set the
+services' `PBP_TRACE_SAMPLING` to `1.0`: if services sample at source, a failed trace can be dropped before the
+collector ever sees it.
+
+All spans of a trace must reach the same collector. One replica is enough to start; past that, put a
+load-balancing tier in front (the `loadbalancing` exporter, routed by trace ID).
+
+`test_tail_sampling.sh` proves it: with healthy traces at 0%, it sends a healthy, a failed and a slow trace and
+checks that only the failed and the slow one come out. CI runs it.
+
+## On Kubernetes
+
+The cluster's collector comes from the upstream `opentelemetry-collector` chart. To run this configuration
+there, load it into a ConfigMap and point the chart at it:
+
+```
+kubectl -n observability create configmap pbp-otel-collector \
+  --from-file=relay=infra/observability/otel-collector.yaml --dry-run=client -o yaml | kubectl apply -f -
+helm upgrade --install otel-collector open-telemetry/opentelemetry-collector -n observability \
+  --set mode=deployment --set replicaCount=1 --set image.repository=otel/opentelemetry-collector-contrib \
+  --set configMap.create=false --set configMap.existingName=pbp-otel-collector \
+  --set extraEnvs[0].name=PBP_TRACE_KEEP_PERCENT --set-string extraEnvs[0].value=10
+```
+
+Then set `PBP_TRACE_SAMPLING: "1.0"` in `deploy/helm/pbp/values.yaml`. Not yet run against a cluster.
+
 ## Reference deployments per cloud (Terraform)
 
 What each cloud needs for its own monitoring service, in `infra/terraform/<cloud>`. Off by default; written

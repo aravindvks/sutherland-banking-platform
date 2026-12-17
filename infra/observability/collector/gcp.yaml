@@ -13,7 +13,7 @@ service:
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [attributes/scrub, transform/redact, batch]
+      processors: [attributes/scrub, transform/redact, tail_sampling, batch]
       exporters: [googlecloud]
     metrics:
       receivers: [otlp]
