@@ -152,4 +152,8 @@ observability:
   prometheusRelease: kube-prometheus-stack
   ociApm:
     enabled: false
+  # Google Cloud's own monitoring: Google Managed Prometheus scrapes the services and runs the alert and SLO rules
+  # (templates/observability-gmp.yaml); the journey dashboard is deployed by infra/terraform/gcp.
+  googleManagedPrometheus:
+    enabled: false
 

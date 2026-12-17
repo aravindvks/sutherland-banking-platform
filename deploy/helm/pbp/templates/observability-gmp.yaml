@@ -1,0 +1,45 @@
+{{- /*
+SBP-O11y on Google Cloud's own monitoring (infra/observability/collector/README.md, Backend options):
+Google Managed Prometheus scrapes every service's /actuator/prometheus and runs the same alert and SLO rules
+as the open-source stack, so the Cloud Monitoring journey dashboard (infra/observability/cloud-dashboards,
+deployed by infra/terraform/gcp) uses the same PromQL. Needs GMP managed collection on the cluster (on by
+default on GKE 1.27 and later). Independent of observability.enabled (kube-prometheus-stack).
+*/ -}}
+{{- if .Values.observability.googleManagedPrometheus.enabled }}
+---
+apiVersion: monitoring.googleapis.com/v1
+kind: PodMonitoring
+metadata:
+  name: pbp   # becomes the job label, as locally, so the rules and dashboards match unchanged
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: pbp
+    matchExpressions:
+      - { key: app.kubernetes.io/name, operator: NotIn, values: [web] }
+  endpoints:
+    - port: http
+      path: /actuator/prometheus
+      interval: 15s
+  targetLabels:
+    fromPod:
+      - { from: app.kubernetes.io/name, to: service }
+{{- with .Files.Get "files/observability/prometheus/alerts.yml" }}
+---
+apiVersion: monitoring.googleapis.com/v1
+kind: Rules
+metadata:
+  name: pbp-alerts
+spec:
+{{ . | indent 2 }}
+{{- end }}
+{{- with .Files.Get "files/observability/prometheus/slo-rules.yml" }}
+---
+apiVersion: monitoring.googleapis.com/v1
+kind: Rules
+metadata:
+  name: pbp-slos
+spec:
+{{ . | indent 2 }}
+{{- end }}
+{{- end }}
