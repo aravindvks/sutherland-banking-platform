@@ -11,6 +11,7 @@ import sys
 
 sys.dont_write_bytecode = True  # no __pycache__ in the repo from the import below
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "slo"))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "cloud-dashboards"))
 from generate_slo_rules import SLOS, FAST  # noqa: E402  (one list of SLOs for the rules and the dashboard)
 
 PROM = {"type": "prometheus", "uid": "prometheus"}
@@ -329,3 +330,6 @@ if __name__ == "__main__":
     for board in (overview, pay, cards, cred, sched, onb, rec, plat, jour):
         (OUT / f"{board.uid}.json").write_text(json.dumps(board.json(), indent=2) + "\n")
         print("wrote", board.uid, len(board.panels), "panels")
+    # The same journey board for Google Cloud Monitoring (cloud-dashboards/), converted from the JSON just written.
+    from generate_gcp_dashboard import generate as generate_gcp  # noqa: E402
+    generate_gcp()
