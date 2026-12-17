@@ -42,3 +42,13 @@ output "waf_acl_arn" {
 output "kms_key_arn" {
   value = aws_kms_key.master.arn
 }
+
+output "otel_collector_role_arn" {
+  description = "IAM role the OpenTelemetry Collector uses through Pod Identity (o11y_native_backend only)."
+  value       = try(aws_iam_role.otel_collector[0].arn, null)
+}
+
+output "metrics_log_group" {
+  description = "The collector's PBP_EMF_LOG_GROUP (o11y_native_backend only)."
+  value       = try(aws_cloudwatch_log_group.metrics[0].name, null)
+}

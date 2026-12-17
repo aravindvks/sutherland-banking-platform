@@ -24,3 +24,17 @@ them as before. Turn it on where the backend has no Prometheus scrape (the four 
 Every signal carries `pbp.market` and, when `PBP_BANK_CODE` is set, `pbp.bank` (resource attributes on
 traces, `market` and `bank` tags on metrics); spans also carry `pbp.journey` (ONB, PAY, CRD, TXN, CUS or
 REC) next to `pbp.correlation_id`. Any backend can slice by them.
+
+## Reference deployments per cloud (Terraform)
+
+What each cloud needs for its own monitoring service, in `infra/terraform/<cloud>`. Off by default; written
+and validated in CI, never applied without sign-off.
+
+| Cloud | Switch | What Terraform provides | Collector settings from `terraform output` |
+| --- | --- | --- | --- |
+| AWS | `o11y_native_backend = true` | CloudWatch metrics log group (`o11y_retention_days`), IAM role through EKS Pod Identity for `observability/otel-collector` | `PBP_EMF_LOG_GROUP` = `metrics_log_group`; `AWS_REGION` |
+| Azure | always there | Application Insights on the Log Analytics workspace (`platform.tf`) | `APPLICATIONINSIGHTS_CONNECTION_STRING` = `appinsights_connection_string` |
+| Google Cloud | `o11y_native_backend = true` | Cloud Trace and Monitoring APIs, a collector service account through Workload Identity, the journey SLO dashboard | Annotate the collector's service account with `otel_collector_service_account`; Helm `observability.googleManagedPrometheus.enabled=true` |
+| OCI | always there | APM domain (`platform.tf`) | `OCI_APM_ENDPOINT` = `apm_data_upload_endpoint`; `OCI_APM_DATA_KEY` from the APM domain |
+
+The open-source stack (the default) needs no cloud resources beyond the cluster.
