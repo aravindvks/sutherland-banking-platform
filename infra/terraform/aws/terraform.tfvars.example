@@ -9,3 +9,12 @@ vpc_cidr = "10.30.0.0/16"
 # field_encryption_keys = "k1:..."   # TF_VAR_field_encryption_keys: k1: then `openssl rand -base64 32`
 
 thredd_ehi_source_cidrs = []  # from Thredd; also set ehiLoadBalancer.sourceRanges in values-aws.yaml
+
+# SBP Deployment Services (fewer manual steps):
+# cluster_admin_arns = ["arn:aws:iam::ACCOUNT_ID:role/AWSReservedSSO_Admin_xxxx"]   # who runs the bootstrap
+# route53_zone_id    = "Z0123456789ABC"            # set to have Terraform make and validate the ACM certificates
+# web_hostname       = "bank-dev.example.co.uk"
+# ehi_hostname       = "ehi-dev.example.co.uk"     # empty without a card module
+# Test environments only (production keeps both true):
+# database_deletion_protection = false
+# archive_object_lock          = false

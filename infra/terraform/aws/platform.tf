@@ -201,8 +201,9 @@ resource "aws_db_instance" "pg" {
   parameter_group_name            = aws_db_parameter_group.pg.name
   backup_retention_period         = 14
   copy_tags_to_snapshot           = true
-  deletion_protection             = true
-  final_snapshot_identifier       = "${local.name}-pg-final"
+  deletion_protection             = var.database_deletion_protection
+  skip_final_snapshot             = !var.database_deletion_protection
+  final_snapshot_identifier       = var.database_deletion_protection ? "${local.name}-pg-final" : null
   performance_insights_enabled    = true
   performance_insights_kms_key_id = aws_kms_key.master.arn
 }
@@ -387,9 +388,11 @@ resource "aws_s3_bucket_public_access_block" "bucket" {
 }
 
 # Archived partitions and recon reports: kept 7 years, cannot be deleted early (S3 Object Lock, compliance mode).
+# archive_object_lock = false (test environments only) creates the bucket without the lock.
 resource "aws_s3_bucket" "archive_locked" {
   bucket              = "${local.name}-archive-locked-${data.aws_caller_identity.current.account_id}"
-  object_lock_enabled = true
+  object_lock_enabled = var.archive_object_lock
+  force_destroy       = !var.archive_object_lock
 }
 
 resource "aws_s3_bucket_versioning" "archive_locked" {
@@ -400,6 +403,7 @@ resource "aws_s3_bucket_versioning" "archive_locked" {
 }
 
 resource "aws_s3_bucket_object_lock_configuration" "archive_locked" {
+  count  = var.archive_object_lock ? 1 : 0
   bucket = aws_s3_bucket.archive_locked.id
   rule {
     default_retention {

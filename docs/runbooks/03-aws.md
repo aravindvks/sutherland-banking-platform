@@ -156,13 +156,21 @@ Two options, as in `values-aws.yaml`:
 
 ## 11. What still needs a person or a first apply
 
-| Item | Why |
+Terraform now covers what used to follow the apply by hand (`sbp-ds.tf`), when its variables are set: cluster access
+(`cluster_admin_arns`), the Load Balancer Controller's role and Pod Identity, and, with `route53_zone_id`, the two ACM
+certificates and their DNS validation. SBP Deployment Services installs the cluster add-ons (Load Balancer Controller,
+Temporal, the observability stack) and runs the database step below. For a test environment,
+`database_deletion_protection = false` and `archive_object_lock = false` let `terraform destroy` remove everything.
+
+| Item | Who does it now |
 | --- | --- |
-| Terraform state bucket and lock table | Must exist before `terraform init` |
-| EKS access entry for your role, and a path into the VPC | The API endpoint is private (section 3) |
-| `rds_replication` for `pbpadmin`; `temporal` and `temporal_visibility` databases | Section 4 |
-| ACM certificates and DNS validation | Section 9 |
-| AWS Load Balancer Controller and External Secrets Operator | Cluster add-ons (sections 7 and 9) |
-| Identity: Keycloak realm or Cognito user pool | Section 10 |
-| Images pushed to ECR and `helm upgrade` by hand | The deploy workflow pushes to OCIR only (common runbook, section 10) |
-| DNS alias records for the ALB and NLB | After the first deploy (section 9) |
+| Terraform state bucket and lock table | A person, once per account, before `terraform init` |
+| EKS access entry for your role | Terraform, with `cluster_admin_arns` |
+| A path into the VPC (bastion, Systems Manager or VPN) | A person: the API endpoint is private (section 3) |
+| `rds_replication` for `pbpadmin`; `temporal` and `temporal_visibility` databases | SBP Deployment Services (a database setup job; Temporal's chart creates its databases and schema) |
+| ACM certificates and DNS validation | Terraform with `route53_zone_id`; otherwise a person (section 9) |
+| AWS Load Balancer Controller | Role and Pod Identity: Terraform; the controller itself: SBP Deployment Services |
+| External Secrets Operator, Temporal, observability stack | SBP Deployment Services (bootstrap and cluster add-ons) |
+| Identity: Keycloak realm or Cognito user pool | A person (section 10) |
+| Images pushed to ECR and the chart packaged | A person today; the SBP-DS release workflow is next |
+| DNS alias records for the ALB and NLB | A person, after the first deploy (section 9) |
