@@ -37,6 +37,29 @@ processors:
           - replace_all_patterns(attributes, "value", "\\b[2-6][0-9]{12,18}\\b", "[REDACTED-PAN]")
           - replace_all_patterns(attributes, "value", "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}", "[REDACTED-EMAIL]")
 
+  # Tail sampling (SBP-O11y design, Safeguards: cost control). The decision is taken once the whole trace has
+  # arrived, so every failed or slow trace is kept and only a share of healthy ones. For this to work services must
+  # send every trace (PBP_TRACE_SAMPLING=1.0) and all spans of a trace must reach the same collector: one collector,
+  # or a load-balancing tier in front keyed on trace ID.
+  #   PBP_TRACE_SLOW_MS      a trace at least this long counts as slow and is always kept (default 2000)
+  #   PBP_TRACE_KEEP_PERCENT share of healthy traces kept (default 100: keep everything, as locally and in CI)
+  tail_sampling:
+    decision_wait: 10s
+    num_traces: 50000
+    expected_new_traces_per_sec: 200
+    policies:
+      - name: keep-errors
+        type: status_code
+        status_code: { status_codes: [ERROR] }
+      - name: keep-slow
+        type: latency
+        latency:
+          threshold_ms: ${env:PBP_TRACE_SLOW_MS:-2000}
+      - name: keep-share-of-healthy
+        type: probabilistic
+        probabilistic:
+          sampling_percentage: ${env:PBP_TRACE_KEEP_PERCENT:-100}
+
 exporters:
   otlp/tempo:
     endpoint: tempo:4317
@@ -46,5 +69,5 @@ service:
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [attributes/scrub, transform/redact, batch]
+      processors: [attributes/scrub, transform/redact, tail_sampling, batch]
       exporters: [otlp/tempo]

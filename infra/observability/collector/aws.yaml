@@ -14,7 +14,7 @@ service:
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [attributes/scrub, transform/redact, batch]
+      processors: [attributes/scrub, transform/redact, tail_sampling, batch]
       exporters: [awsxray]
     metrics:
       receivers: [otlp]
