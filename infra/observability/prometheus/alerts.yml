@@ -12,6 +12,7 @@ groups:
         annotations:
           summary: "Card authorisation p99 is {{ $value | humanizeDuration }}, over the 2 s budget (DECISION: Thredd's real limit)"
           dashboard: pbp-cards
+          runbook: docs/runbooks/alerts/cards.md#ehiovertimebudget
       - alert: EhiCoreUnavailable
         expr: sum(rate(pbp_ehi_decision_seconds_count{reason="CORE_UNAVAILABLE"}[5m])) > 0
         for: 2m
@@ -19,6 +20,7 @@ groups:
         annotations:
           summary: "Card taps are declining with CORE_UNAVAILABLE: Essence or the card lookup is not answering"
           dashboard: pbp-cards
+          runbook: docs/runbooks/alerts/cards.md#ehicoreunavailable
       - alert: EhiDeclineRateHigh
         expr: |
           sum(rate(pbp_ehi_decision_seconds_count{decision="DECLINE"}[15m]))
@@ -28,6 +30,7 @@ groups:
         annotations:
           summary: "{{ $value | humanizePercentage }} of card authorisations declined in 15 minutes"
           dashboard: pbp-cards
+          runbook: docs/runbooks/alerts/cards.md#ehideclineratehigh
 
   - name: payments
     rules:
@@ -40,6 +43,7 @@ groups:
         annotations:
           summary: "{{ $labels.type }} payments: {{ $value | humanizePercentage }} failing or rejected"
           dashboard: pbp-payments
+          runbook: docs/runbooks/alerts/payments.md#paymentfailureratehigh
       - alert: FasterPaymentStuck
         expr: max by (type, status) (pbp_payments_oldest_seconds{type=~"FPS|INTERNAL", status=~"INITIATED|CHECKS_PASSED|SUBMITTED|ACCEPTED"}) > 300
         for: 2m
@@ -47,6 +51,7 @@ groups:
         annotations:
           summary: "A {{ $labels.type }} payment has been {{ $labels.status }} for {{ $value | humanizeDuration }}"
           dashboard: pbp-payments
+          runbook: docs/runbooks/alerts/payments.md#fasterpaymentstuck
       - alert: ChapsPaymentStuck
         expr: max by (status) (pbp_payments_oldest_seconds{type="CHAPS", status=~"INITIATED|CHECKS_PASSED|SUBMITTED|ACCEPTED"}) > 3600
         for: 5m
@@ -54,6 +59,7 @@ groups:
         annotations:
           summary: "A CHAPS payment has been {{ $labels.status }} for {{ $value | humanizeDuration }}"
           dashboard: pbp-payments
+          runbook: docs/runbooks/alerts/payments.md#chapspaymentstuck
       - alert: ChapsQueuedWhileWindowOpen
         # 07:00-16:00 UTC on weekdays sits inside 06:00-17:30 UK in both GMT and BST. Bank holidays are not known here.
         expr: |
@@ -65,18 +71,21 @@ groups:
         annotations:
           summary: "CHAPS payments are still QUEUED although the CHAPS window is open"
           dashboard: pbp-payments
+          runbook: docs/runbooks/alerts/payments.md#chapsqueuedwhilewindowopen
       - alert: PaymentHeldForReview
         expr: max(pbp_payments_oldest_seconds{status="HELD"}) > 172800
         labels: { severity: ticket, flow: payments }
         annotations:
           summary: "A payment over the review threshold has waited {{ $value | humanizeDuration }}; it is rejected at 72 h"
           dashboard: pbp-payments
+          runbook: docs/runbooks/alerts/payments.md#paymentheldforreview
       - alert: InboundPaymentFlagged
         expr: max(pbp_payments_oldest_seconds{type="INBOUND", status="FLAGGED"}) > 14400
         labels: { severity: ticket, flow: inbound }
         annotations:
           summary: "An inbound payment has been FLAGGED for {{ $value | humanizeDuration }}"
           dashboard: pbp-payments
+          runbook: docs/runbooks/alerts/payments.md#inboundpaymentflagged
       - alert: CopUnavailableRising
         expr: |
           sum(rate(pbp_cop_results_total{result="UNAVAILABLE"}[30m])) / sum(rate(pbp_cop_results_total[30m])) > 0.2
@@ -85,6 +94,7 @@ groups:
         annotations:
           summary: "{{ $value | humanizePercentage }} of Confirmation of Payee checks are UNAVAILABLE (DECISION: pay or block)"
           dashboard: pbp-payments
+          runbook: docs/runbooks/alerts/payments.md#copunavailablerising
 
   - name: schedules-and-direct-debits
     rules:
@@ -95,18 +105,21 @@ groups:
         annotations:
           summary: "{{ $value }} {{ $labels.kind }} schedule(s) due today have not paid (06:30 UK grace)"
           dashboard: pbp-schedules
+          runbook: docs/runbooks/alerts/schedules.md#standingordermissed
       - alert: DirectDebitNotSettled
         expr: max(pbp_payments_oldest_seconds{type="DIRECT_DEBIT", status="PRESENTED"}) > 345600
         labels: { severity: ticket, flow: direct-debits }
         annotations:
           summary: "A Direct Debit collection has been PRESENTED for {{ $value | humanizeDuration }}, past the Bacs cycle"
           dashboard: pbp-schedules
+          runbook: docs/runbooks/alerts/schedules.md#directdebitnotsettled
       - alert: DirectDebitReturnsHigh
         expr: sum(increase(pbp_payment_transitions_total{type="DIRECT_DEBIT", status="RETURNED"}[1d])) > 10
         labels: { severity: ticket, flow: direct-debits }
         annotations:
           summary: "{{ $value }} Direct Debits returned (ARUDD) in the last day"
           dashboard: pbp-schedules
+          runbook: docs/runbooks/alerts/schedules.md#directdebitreturnshigh
 
   # Payment schemes outside the UK (market packs). pbp_scheme_window_open{scheme,instant} comes from the market pack's
   # hours and calendar, so these know each market's opening hours and bank holidays. The UK's schemes keep their own
@@ -122,6 +135,7 @@ groups:
         annotations:
           summary: "A {{ $labels.type }} payment has been {{ $labels.status }} for {{ $value | humanizeDuration }}"
           dashboard: pbp-payments
+          runbook: docs/runbooks/alerts/schemes.md#instantschemepaymentstuck
       - alert: SchemePaymentStuck
         expr: |
           max by (type, status) (pbp_payments_oldest_seconds{type!~"FPS|INTERNAL|CHAPS|BACS|DIRECT_DEBIT", status=~"INITIATED|CHECKS_PASSED|SUBMITTED|ACCEPTED"}) > 3600
@@ -131,6 +145,7 @@ groups:
         annotations:
           summary: "A {{ $labels.type }} payment has been {{ $labels.status }} for {{ $value | humanizeDuration }}"
           dashboard: pbp-payments
+          runbook: docs/runbooks/alerts/schemes.md#schemepaymentstuck
       - alert: SchemeQueuedWhileWindowOpen
         expr: |
           max by (type) (pbp_payments_oldest_seconds{type!="CHAPS", status="QUEUED"}) > 900
@@ -140,6 +155,7 @@ groups:
         annotations:
           summary: "{{ $labels.type }} payments are still QUEUED although {{ $labels.type }} is open"
           dashboard: pbp-payments
+          runbook: docs/runbooks/alerts/schemes.md#schemequeuedwhilewindowopen
 
   - name: onboarding
     rules:
@@ -151,6 +167,7 @@ groups:
         annotations:
           summary: "Sign-up with identity failing in {{ $labels.application }}: {{ $labels.reason }} ({{ $value }} in 15m)"
           dashboard: pbp-onboarding
+          runbook: docs/runbooks/alerts/onboarding.md#identityencryptionfailing
       - alert: OnboardingStuck
         expr: max by (step) (pbp_sagas_oldest_seconds{saga="ONBOARDING"}) > 3600
         for: 5m
@@ -158,12 +175,14 @@ groups:
         annotations:
           summary: "An onboarding has been at {{ $labels.step }} for {{ $value | humanizeDuration }}"
           dashboard: pbp-onboarding
+          runbook: docs/runbooks/alerts/onboarding.md#onboardingstuck
       - alert: ComplianceSagaStuck
         expr: max by (step) (pbp_sagas_oldest_seconds{saga="FREEZE"}) > 14400
         labels: { severity: ticket, flow: compliance }
         annotations:
           summary: "A sanctions freeze saga has been at {{ $labels.step }} for {{ $value | humanizeDuration }}"
           dashboard: pbp-onboarding
+          runbook: docs/runbooks/alerts/onboarding.md#compliancesagastuck
 
   - name: credit-cards
     rules:
@@ -173,6 +192,7 @@ groups:
         annotations:
           summary: "A credit card application has waited {{ $value | humanizeDuration }} for an underwriter (expires at 5 days)"
           dashboard: pbp-credit
+          runbook: docs/runbooks/alerts/credit-cards.md#creditreferralwaiting
       - alert: CreditDecisionStuck
         expr: max(pbp_credit_applications_oldest_seconds{status="RECEIVED"}) > 600
         for: 5m
@@ -180,18 +200,21 @@ groups:
         annotations:
           summary: "A credit card application has had no decision for {{ $value | humanizeDuration }} (decision engine or credit adapter)"
           dashboard: pbp-credit
+          runbook: docs/runbooks/alerts/credit-cards.md#creditdecisionstuck
       - alert: CreditRepaymentsFailing
         expr: sum(increase(pbp_credit_repayments_total{status=~"FAILED|REFUNDED"}[1h])) > 3
         labels: { severity: ticket, flow: credit-cards }
         annotations:
           summary: "{{ $value }} credit card repayments failed or were refunded in the last hour"
           dashboard: pbp-credit
+          runbook: docs/runbooks/alerts/credit-cards.md#creditrepaymentsfailing
       - alert: CreditArrearsRising
         expr: sum(increase(pbp_credit_statements_total{status="MISSED"}[1d])) > 10
         labels: { severity: ticket, flow: credit-cards }
         annotations:
           summary: "{{ $value }} credit card minimum payments missed today (collections and forbearance)"
           dashboard: pbp-credit
+          runbook: docs/runbooks/alerts/credit-cards.md#creditarrearsrising
 
   - name: reconciliation
     rules:
@@ -202,12 +225,14 @@ groups:
         annotations:
           summary: "{{ $value }} open {{ $labels.type }} reconciliation exception(s)"
           dashboard: pbp-recon
+          runbook: docs/runbooks/alerts/reconciliation.md#reconexceptionsopen
       - alert: ReconNotRun
         expr: max by (source) (pbp_recon_last_run_age_seconds) > 93600
         labels: { severity: ticket, flow: reconciliation }
         annotations:
           summary: "No {{ $labels.source }} reconciliation for {{ $value | humanizeDuration }}"
           dashboard: pbp-recon
+          runbook: docs/runbooks/alerts/reconciliation.md#reconnotrun
 
   - name: platform
     rules:
@@ -218,6 +243,7 @@ groups:
         annotations:
           summary: "{{ $labels.service }} is not answering Prometheus"
           dashboard: pbp-platform
+          runbook: docs/runbooks/alerts/platform.md#servicedown
       - alert: ServiceErrorRateHigh
         expr: |
           sum by (application) (rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
@@ -227,6 +253,7 @@ groups:
         annotations:
           summary: "{{ $labels.application }}: {{ $value | humanizePercentage }} of requests failing with 5xx"
           dashboard: pbp-platform
+          runbook: docs/runbooks/alerts/platform.md#serviceerrorratehigh
       - alert: VendorErrorRateHigh
         expr: |
           sum by (application, client_name) (rate(http_client_requests_seconds_count{application=~".+-adapter", outcome=~"SERVER_ERROR|UNKNOWN"}[5m]))
@@ -236,6 +263,7 @@ groups:
         annotations:
           summary: "{{ $labels.application }} calls to {{ $labels.client_name }}: {{ $value | humanizePercentage }} failing"
           dashboard: pbp-platform
+          runbook: docs/runbooks/alerts/platform.md#vendorerrorratehigh
       - alert: EventDeliverySlow
         expr: histogram_quantile(0.95, sum by (le, topic) (rate(pbp_events_delivery_seconds_bucket[5m]))) > 10
         for: 5m
@@ -243,6 +271,7 @@ groups:
         annotations:
           summary: "Events on {{ $labels.topic }} take {{ $value | humanizeDuration }} from outbox to listener (Debezium or Kafka lag)"
           dashboard: pbp-platform
+          runbook: docs/runbooks/alerts/platform.md#eventdeliveryslow
       - alert: ConsumerLagHigh
         expr: sum by (consumergroup, topic) (kafka_consumergroup_lag) > 100
         for: 10m
@@ -250,12 +279,14 @@ groups:
         annotations:
           summary: "{{ $labels.consumergroup }} is {{ $value }} messages behind on {{ $labels.topic }}"
           dashboard: pbp-platform
+          runbook: docs/runbooks/alerts/platform.md#consumerlaghigh
       - alert: DeadLetterReceived
         expr: sum by (topic) (increase(kafka_topic_partition_current_offset{topic=~".+\\.DLT"}[15m])) > 0
         labels: { severity: ticket, flow: events }
         annotations:
           summary: "Messages arrived on {{ $labels.topic }}; replay is not built yet"
           dashboard: pbp-platform
+          runbook: docs/runbooks/alerts/platform.md#deadletterreceived
       - alert: TemporalActivityFailures
         expr: sum(rate(temporal_activity_execution_failed_total[5m])) > 0.1
         for: 10m
@@ -263,3 +294,4 @@ groups:
         annotations:
           summary: "Temporal activities failing at {{ $value }}/s (retries hide most of these from customers)"
           dashboard: pbp-platform
+          runbook: docs/runbooks/alerts/platform.md#temporalactivityfailures

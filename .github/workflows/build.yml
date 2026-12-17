@@ -121,6 +121,8 @@ jobs:
           set -o pipefail
           docker run --rm -v "$PWD/infra/observability:/o:ro" --entrypoint promtool prom/prometheus:v2.54.1 \
             check rules /o/prometheus/alerts.yml /o/prometheus/slo-rules.yml 2>&1 | tee -a helm.log
+          # Every alert has a runbook section (docs/runbooks/alerts).
+          python3 scripts/check-runbooks.py 2>&1 | tee -a helm.log
           # Journey SLOs: the burn-rate alerts fire on a simulated outage, and slo-rules.yml matches its generator.
           docker run --rm -v "$PWD/infra/observability:/o:ro" -w /o/prometheus --entrypoint promtool prom/prometheus:v2.54.1 \
             test rules slo-rules.test.yml 2>&1 | tee -a helm.log

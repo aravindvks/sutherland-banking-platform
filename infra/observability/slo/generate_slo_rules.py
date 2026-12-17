@@ -138,7 +138,8 @@ def generate():
                     f"        labels: {{ severity: {sev}, slo: {lab['slo']}, journey: {lab['journey']} }}",
                     "        annotations:",
                     f"          summary: {q(slo['name'] + ': failures are burning the error budget ' + words)}",
-                    f"          dashboard: {slo['dashboard']}"]
+                    f"          dashboard: {slo['dashboard']}",
+                    f"          runbook: docs/runbooks/alerts/slo.md#{alert.lower()}"]
     known = set(ids)
     for svc in IBS:
         assert set(svc["slos"]) <= known, f'{svc["id"]}: unknown SLO'
@@ -163,7 +164,8 @@ def generate():
                     f"        labels: {{ severity: page, ibs: {svc['id']} }}",
                     "        annotations:",
                     f"          summary: {q(svc['name'] + ' has been ' + words)}",
-                    "          dashboard: pbp-journeys"]
+                    "          dashboard: pbp-journeys",
+                    f"          runbook: docs/runbooks/alerts/slo.md#{alert.lower()}"]
     OUT.write_text("\n".join(out) + "\n")
     print(f"wrote {OUT.relative_to(pathlib.Path.cwd()) if OUT.is_relative_to(pathlib.Path.cwd()) else OUT} ({len(SLOS)} SLOs, {len(IBS)} business services)")
 
