@@ -355,7 +355,7 @@
         "width": 48,
         "height": 2,
         "widget": {
-          "title": "Money in motion",
+          "title": "Operational resilience: disruption against impact tolerance",
           "sectionHeader": {
             "dividerBelow": true
           }
@@ -364,6 +364,132 @@
       {
         "xPos": 0,
         "yPos": 62,
+        "width": 16,
+        "height": 10,
+        "widget": {
+          "title": "Make a payment \u00b7 disrupted in the last 24 h (tolerance 120 min)",
+          "scorecard": {
+            "timeSeriesQuery": {
+              "prometheusQuery": "ibs:disrupted_minutes:24h{ibs=\"make-a-payment\"}",
+              "unitOverride": "min"
+            },
+            "thresholds": [
+              {
+                "value": 60,
+                "color": "YELLOW",
+                "direction": "ABOVE"
+              },
+              {
+                "value": 120,
+                "color": "RED",
+                "direction": "ABOVE"
+              }
+            ],
+            "sparkChartView": {
+              "sparkChartType": "SPARK_LINE"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 16,
+        "yPos": 62,
+        "width": 16,
+        "height": 10,
+        "widget": {
+          "title": "Pay by card \u00b7 disrupted in the last 24 h (tolerance 60 min)",
+          "scorecard": {
+            "timeSeriesQuery": {
+              "prometheusQuery": "ibs:disrupted_minutes:24h{ibs=\"pay-by-card\"}",
+              "unitOverride": "min"
+            },
+            "thresholds": [
+              {
+                "value": 30,
+                "color": "YELLOW",
+                "direction": "ABOVE"
+              },
+              {
+                "value": 60,
+                "color": "RED",
+                "direction": "ABOVE"
+              }
+            ],
+            "sparkChartView": {
+              "sparkChartType": "SPARK_LINE"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 32,
+        "yPos": 62,
+        "width": 16,
+        "height": 10,
+        "widget": {
+          "title": "Open an account \u00b7 disrupted in the last 24 h (tolerance 1440 min)",
+          "scorecard": {
+            "timeSeriesQuery": {
+              "prometheusQuery": "ibs:disrupted_minutes:24h{ibs=\"open-an-account\"}",
+              "unitOverride": "min"
+            },
+            "thresholds": [
+              {
+                "value": 720,
+                "color": "YELLOW",
+                "direction": "ABOVE"
+              },
+              {
+                "value": 1440,
+                "color": "RED",
+                "direction": "ABOVE"
+              }
+            ],
+            "sparkChartView": {
+              "sparkChartType": "SPARK_LINE"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 72,
+        "width": 48,
+        "height": 12,
+        "widget": {
+          "title": "Important business services disrupted (1 = disrupted)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "ibs:disrupted",
+                  "unitOverride": "1"
+                },
+                "plotType": "LINE"
+              }
+            ],
+            "thresholds": [],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 84,
+        "width": 48,
+        "height": 2,
+        "widget": {
+          "title": "Money in motion",
+          "sectionHeader": {
+            "dividerBelow": true
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 86,
         "width": 12,
         "height": 8,
         "widget": {
@@ -382,7 +508,7 @@
       },
       {
         "xPos": 12,
-        "yPos": 62,
+        "yPos": 86,
         "width": 12,
         "height": 8,
         "widget": {
@@ -407,7 +533,7 @@
       },
       {
         "xPos": 24,
-        "yPos": 62,
+        "yPos": 86,
         "width": 12,
         "height": 8,
         "widget": {
@@ -432,7 +558,7 @@
       },
       {
         "xPos": 36,
-        "yPos": 62,
+        "yPos": 86,
         "width": 12,
         "height": 8,
         "widget": {
@@ -457,7 +583,7 @@
       },
       {
         "xPos": 0,
-        "yPos": 70,
+        "yPos": 94,
         "width": 24,
         "height": 16,
         "widget": {
@@ -481,7 +607,7 @@
       },
       {
         "xPos": 24,
-        "yPos": 70,
+        "yPos": 94,
         "width": 24,
         "height": 16,
         "widget": {

@@ -331,3 +331,72 @@ groups:
         annotations:
           summary: "Onboarding reaches a decision without a technical failure: failures are burning the error budget faster than the 30-day error budget allows"
           dashboard: pbp-onboarding
+  - name: ibs-make-a-payment
+    rules:
+      - record: ibs:disrupted
+        expr: max(slo:error_ratio:rate5m{slo=~"fps-completion|payments-processing"} > bool 0.05) or vector(0)
+        labels: { ibs: make-a-payment }
+      - record: ibs:impact_tolerance:minutes
+        expr: vector(120)
+        labels: { ibs: make-a-payment }
+      - record: ibs:disrupted_minutes:24h
+        expr: avg_over_time(ibs:disrupted{ibs="make-a-payment"}[24h]) * 1440
+        labels: { ibs: make-a-payment }
+      - alert: IbsHalfTolerance
+        expr: min_over_time(ibs:disrupted{ibs="make-a-payment"}[60m]) == 1
+        labels: { severity: page, ibs: make-a-payment }
+        annotations:
+          summary: "Make a payment has been disrupted for 60 minutes, half its impact tolerance"
+          dashboard: pbp-journeys
+      - alert: IbsToleranceBreached
+        expr: min_over_time(ibs:disrupted{ibs="make-a-payment"}[120m]) == 1
+        labels: { severity: page, ibs: make-a-payment }
+        annotations:
+          summary: "Make a payment has been disrupted for 120 minutes: its impact tolerance is breached"
+          dashboard: pbp-journeys
+  - name: ibs-pay-by-card
+    rules:
+      - record: ibs:disrupted
+        expr: max(slo:error_ratio:rate5m{slo=~"card-auth-latency|card-auth-availability"} > bool 0.05) or vector(0)
+        labels: { ibs: pay-by-card }
+      - record: ibs:impact_tolerance:minutes
+        expr: vector(60)
+        labels: { ibs: pay-by-card }
+      - record: ibs:disrupted_minutes:24h
+        expr: avg_over_time(ibs:disrupted{ibs="pay-by-card"}[24h]) * 1440
+        labels: { ibs: pay-by-card }
+      - alert: IbsHalfTolerance
+        expr: min_over_time(ibs:disrupted{ibs="pay-by-card"}[30m]) == 1
+        labels: { severity: page, ibs: pay-by-card }
+        annotations:
+          summary: "Pay by card has been disrupted for 30 minutes, half its impact tolerance"
+          dashboard: pbp-journeys
+      - alert: IbsToleranceBreached
+        expr: min_over_time(ibs:disrupted{ibs="pay-by-card"}[60m]) == 1
+        labels: { severity: page, ibs: pay-by-card }
+        annotations:
+          summary: "Pay by card has been disrupted for 60 minutes: its impact tolerance is breached"
+          dashboard: pbp-journeys
+  - name: ibs-open-an-account
+    rules:
+      - record: ibs:disrupted
+        expr: max(slo:error_ratio:rate5m{slo=~"onboarding-decided"} > bool 0.05) or vector(0)
+        labels: { ibs: open-an-account }
+      - record: ibs:impact_tolerance:minutes
+        expr: vector(1440)
+        labels: { ibs: open-an-account }
+      - record: ibs:disrupted_minutes:24h
+        expr: avg_over_time(ibs:disrupted{ibs="open-an-account"}[24h]) * 1440
+        labels: { ibs: open-an-account }
+      - alert: IbsHalfTolerance
+        expr: min_over_time(ibs:disrupted{ibs="open-an-account"}[720m]) == 1
+        labels: { severity: page, ibs: open-an-account }
+        annotations:
+          summary: "Open an account has been disrupted for 720 minutes, half its impact tolerance"
+          dashboard: pbp-journeys
+      - alert: IbsToleranceBreached
+        expr: min_over_time(ibs:disrupted{ibs="open-an-account"}[1440m]) == 1
+        labels: { severity: page, ibs: open-an-account }
+        annotations:
+          summary: "Open an account has been disrupted for 1440 minutes: its impact tolerance is breached"
+          dashboard: pbp-journeys

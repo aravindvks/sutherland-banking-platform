@@ -742,7 +742,7 @@
     },
     {
       "type": "row",
-      "title": "Money in motion",
+      "title": "Operational resilience: disruption against impact tolerance",
       "collapsed": false,
       "panels": [],
       "gridPos": {
@@ -755,6 +755,237 @@
     },
     {
       "type": "stat",
+      "title": "Make a payment \u00b7 disrupted in the last 24 h (tolerance 120 min)",
+      "description": "Minutes in the last 24 hours when more than 5% of requests of one of its SLOs (fps-completion, payments-processing) failed. Amber at half the impact tolerance, red at the tolerance. IbsHalfTolerance and IbsToleranceBreached page on continuous disruption.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 8,
+        "h": 5
+      },
+      "targets": [
+        {
+          "expr": "ibs:disrupted_minutes:24h{ibs=\"make-a-payment\"}",
+          "legendFormat": "",
+          "refId": "A",
+          "exemplar": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "m",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 60
+              },
+              {
+                "color": "red",
+                "value": 120
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "background",
+        "graphMode": "area"
+      },
+      "id": 16
+    },
+    {
+      "type": "stat",
+      "title": "Pay by card \u00b7 disrupted in the last 24 h (tolerance 60 min)",
+      "description": "Minutes in the last 24 hours when more than 5% of requests of one of its SLOs (card-auth-latency, card-auth-availability) failed. Amber at half the impact tolerance, red at the tolerance. IbsHalfTolerance and IbsToleranceBreached page on continuous disruption.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 31,
+        "w": 8,
+        "h": 5
+      },
+      "targets": [
+        {
+          "expr": "ibs:disrupted_minutes:24h{ibs=\"pay-by-card\"}",
+          "legendFormat": "",
+          "refId": "A",
+          "exemplar": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "m",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 30
+              },
+              {
+                "color": "red",
+                "value": 60
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "background",
+        "graphMode": "area"
+      },
+      "id": 17
+    },
+    {
+      "type": "stat",
+      "title": "Open an account \u00b7 disrupted in the last 24 h (tolerance 1440 min)",
+      "description": "Minutes in the last 24 hours when more than 5% of requests of one of its SLOs (onboarding-decided) failed. Amber at half the impact tolerance, red at the tolerance. IbsHalfTolerance and IbsToleranceBreached page on continuous disruption.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 31,
+        "w": 8,
+        "h": 5
+      },
+      "targets": [
+        {
+          "expr": "ibs:disrupted_minutes:24h{ibs=\"open-an-account\"}",
+          "legendFormat": "",
+          "refId": "A",
+          "exemplar": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "m",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 720
+              },
+              {
+                "color": "red",
+                "value": 1440
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "background",
+        "graphMode": "area"
+      },
+      "id": 18
+    },
+    {
+      "type": "timeseries",
+      "title": "Important business services disrupted (1 = disrupted)",
+      "description": "A service is disrupted in any 5-minute window where one of its SLOs fails more than its disruption threshold.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 36,
+        "w": 24,
+        "h": 6
+      },
+      "targets": [
+        {
+          "expr": "ibs:disrupted",
+          "legendFormat": "{{ibs}}",
+          "refId": "A",
+          "exemplar": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "fillOpacity": 8,
+            "lineWidth": 2,
+            "stacking": {
+              "mode": "none"
+            },
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "id": 19
+    },
+    {
+      "type": "row",
+      "title": "Money in motion",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 42,
+        "w": 24,
+        "h": 1
+      },
+      "id": 20
+    },
+    {
+      "type": "stat",
       "title": "Open payments",
       "description": "",
       "datasource": {
@@ -763,7 +994,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 31,
+        "y": 43,
         "w": 6,
         "h": 4
       },
@@ -799,7 +1030,7 @@
         "colorMode": "background",
         "graphMode": "area"
       },
-      "id": 16
+      "id": 21
     },
     {
       "type": "stat",
@@ -811,7 +1042,7 @@
       },
       "gridPos": {
         "x": 6,
-        "y": 31,
+        "y": 43,
         "w": 6,
         "h": 4
       },
@@ -851,7 +1082,7 @@
         "colorMode": "background",
         "graphMode": "area"
       },
-      "id": 17
+      "id": 22
     },
     {
       "type": "stat",
@@ -863,7 +1094,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 31,
+        "y": 43,
         "w": 6,
         "h": 4
       },
@@ -903,7 +1134,7 @@
         "colorMode": "background",
         "graphMode": "area"
       },
-      "id": 18
+      "id": 23
     },
     {
       "type": "stat",
@@ -915,7 +1146,7 @@
       },
       "gridPos": {
         "x": 18,
-        "y": 31,
+        "y": 43,
         "w": 6,
         "h": 4
       },
@@ -955,7 +1186,7 @@
         "colorMode": "background",
         "graphMode": "area"
       },
-      "id": 19
+      "id": 24
     },
     {
       "type": "timeseries",
@@ -967,7 +1198,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 35,
+        "y": 47,
         "w": 12,
         "h": 8
       },
@@ -1005,7 +1236,7 @@
           "mode": "multi"
         }
       },
-      "id": 20
+      "id": 25
     },
     {
       "type": "timeseries",
@@ -1017,7 +1248,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 35,
+        "y": 47,
         "w": 12,
         "h": 8
       },
@@ -1055,7 +1286,7 @@
           "mode": "multi"
         }
       },
-      "id": 21
+      "id": 26
     }
   ]
 }

@@ -7,7 +7,9 @@ For each SLO it writes:
   - recording rules slo:error_ratio:rate<window> for 5m, 30m, 1h, 2h, 6h, 1d, 3d and 30d;
   - slo:objective:ratio and slo:error_budget_remaining:ratio (over the 30-day window), which the
     journey SLO dashboard reads;
-  - two multi-window, multi-burn-rate alerts: SloBurnFast (page) and SloBurnSlow (ticket).
+  - two multi-window, multi-burn-rate alerts: SloBurnFast (page) and SloBurnSlow (ticket);
+  - for each important business service (IBS below): ibs:disrupted, ibs:disrupted_minutes:24h and
+    ibs:impact_tolerance:minutes, and two alerts: IbsHalfTolerance and IbsToleranceBreached (both page).
 
 Every series carries slo and journey (the correlation-ID journey type: ONB, PAY, CRD, TXN, CUS, REC).
 Objectives are starting points; the ones marked DECISION need the bank to agree them (a pilot bank sets the
@@ -71,6 +73,20 @@ SLOS = [
     },
 ]
 
+# Operational resilience (SBP-O11y design, The banking layer): the bank's important business services, each made
+# of journey SLOs, with the impact tolerance the bank has set for it (UK operational-resilience rules; DORA in the
+# EU; the market pack says which). A service is disrupted in any 5-minute window where more than disrupted_above
+# of the requests of one of its SLOs fail that SLO. Every value here is a DECISION for the bank's board: these are
+# placeholders until the pilot bank sets its own.
+IBS = [
+    {"id": "make-a-payment", "name": "Make a payment", "slos": ["fps-completion", "payments-processing"],
+     "tolerance_minutes": 120, "disrupted_above": 0.05},    # DECISION
+    {"id": "pay-by-card", "name": "Pay by card", "slos": ["card-auth-latency", "card-auth-availability"],
+     "tolerance_minutes": 60, "disrupted_above": 0.05},     # DECISION
+    {"id": "open-an-account", "name": "Open an account", "slos": ["onboarding-decided"],
+     "tolerance_minutes": 1440, "disrupted_above": 0.05},   # DECISION
+]
+
 # Multi-window, multi-burn-rate alerts (Google SRE workbook): (long window, short window, burn rate).
 FAST = [("1h", "5m", 14.4), ("6h", "30m", 6)]
 SLOW = [("1d", "2h", 3), ("3d", "6h", 1)]
@@ -123,8 +139,33 @@ def generate():
                     "        annotations:",
                     f"          summary: {q(slo['name'] + ': failures are burning the error budget ' + words)}",
                     f"          dashboard: {slo['dashboard']}"]
+    known = set(ids)
+    for svc in IBS:
+        assert set(svc["slos"]) <= known, f'{svc["id"]}: unknown SLO'
+        assert svc["tolerance_minutes"] % 2 == 0 and 0 < svc["disrupted_above"] < 1, svc["id"]
+        sel = f'{{slo=~"{"|".join(svc["slos"])}"}}'
+        lab = f'{{ ibs: {svc["id"]} }}'
+        tol, half = svc["tolerance_minutes"], svc["tolerance_minutes"] // 2
+        out += [f"  - name: ibs-{svc['id']}", "    rules:",
+                "      - record: ibs:disrupted",
+                f"        expr: max(slo:error_ratio:rate5m{sel} > bool {svc['disrupted_above']}) or vector(0)",
+                f"        labels: {lab}",
+                "      - record: ibs:impact_tolerance:minutes",
+                f"        expr: vector({tol})",
+                f"        labels: {lab}",
+                "      - record: ibs:disrupted_minutes:24h",
+                f'        expr: avg_over_time(ibs:disrupted{{ibs="{svc["id"]}"}}[24h]) * 1440',
+                f"        labels: {lab}"]
+        for alert, window, words in (("IbsHalfTolerance", half, f"disrupted for {half} minutes, half its impact tolerance"),
+                                     ("IbsToleranceBreached", tol, f"disrupted for {tol} minutes: its impact tolerance is breached")):
+            out += [f"      - alert: {alert}",
+                    f'        expr: min_over_time(ibs:disrupted{{ibs="{svc["id"]}"}}[{window}m]) == 1',
+                    f"        labels: {{ severity: page, ibs: {svc['id']} }}",
+                    "        annotations:",
+                    f"          summary: {q(svc['name'] + ' has been ' + words)}",
+                    "          dashboard: pbp-journeys"]
     OUT.write_text("\n".join(out) + "\n")
-    print(f"wrote {OUT.relative_to(pathlib.Path.cwd()) if OUT.is_relative_to(pathlib.Path.cwd()) else OUT} ({len(SLOS)} SLOs)")
+    print(f"wrote {OUT.relative_to(pathlib.Path.cwd()) if OUT.is_relative_to(pathlib.Path.cwd()) else OUT} ({len(SLOS)} SLOs, {len(IBS)} business services)")
 
 
 if __name__ == "__main__":

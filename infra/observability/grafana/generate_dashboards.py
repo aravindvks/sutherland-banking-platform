@@ -12,7 +12,7 @@ import sys
 sys.dont_write_bytecode = True  # no __pycache__ in the repo from the import below
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "slo"))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "cloud-dashboards"))
-from generate_slo_rules import SLOS, FAST  # noqa: E402  (one list of SLOs for the rules and the dashboard)
+from generate_slo_rules import SLOS, FAST, IBS  # noqa: E402  (one list of SLOs for the rules and the dashboard)
 
 PROM = {"type": "prometheus", "uid": "prometheus"}
 LOKI = {"type": "loki", "uid": "loki"}
@@ -317,6 +317,17 @@ jour.ts("Partner error ratio", [('sum by (application) (rate(http_client_request
 jour.ts("Partner p95", [(p(0.95, "http_client_requests_seconds", "application", where='application=~".+-adapter"'), "{{application}}")], unit="s", w=8)
 jour.ts("Partner calls /s", [('sum by (application) (rate(http_client_requests_seconds_count{application=~".+-adapter"}[5m]))', "{{application}}")],
         unit="reqps", w=8)
+jour.row("Operational resilience: disruption against impact tolerance")
+for svc in IBS:
+    tol = svc["tolerance_minutes"]
+    jour.stat(f'{svc["name"]} · disrupted in the last 24 h (tolerance {tol} min)', f'ibs:disrupted_minutes:24h{{ibs="{svc["id"]}"}}',
+              unit="m", w=8, h=5,
+              desc=f'Minutes in the last 24 hours when more than {svc["disrupted_above"] * 100:g}% of requests of one of its SLOs '
+                   f'({", ".join(svc["slos"])}) failed. Amber at half the impact tolerance, red at the tolerance. '
+                   'IbsHalfTolerance and IbsToleranceBreached page on continuous disruption.',
+              steps=[{"color": "green", "value": None}, {"color": "orange", "value": tol // 2}, {"color": "red", "value": tol}])
+jour.ts("Important business services disrupted (1 = disrupted)", [("ibs:disrupted", "{{ibs}}")], w=24, h=6,
+        desc="A service is disrupted in any 5-minute window where one of its SLOs fails more than its disruption threshold.")
 jour.row("Money in motion")
 jour.stat("Open payments", 'sum(max without (instance, service) (pbp_payments_open)) or vector(0)', w=6)
 jour.stat("Oldest open payment", 'max(pbp_payments_oldest_seconds) or vector(0)', unit="s", w=6, red_above=900)
