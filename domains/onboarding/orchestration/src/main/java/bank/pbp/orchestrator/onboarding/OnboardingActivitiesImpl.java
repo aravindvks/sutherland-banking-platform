@@ -11,6 +11,9 @@ import bank.pbp.orchestrator.onboarding.OnboardingTypes.CardDetails;
 import bank.pbp.orchestrator.onboarding.OnboardingTypes.OnboardingCommand;
 import bank.pbp.orchestrator.onboarding.OnboardingTypes.OnboardingStatus;
 import com.fasterxml.jackson.databind.JsonNode;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
@@ -36,14 +39,17 @@ public class OnboardingActivitiesImpl implements OnboardingActivities {
     private final RestClient essence;
     private final RestClient thredd;
     private final bank.pbp.common.market.MarketPack market;
+    private final MeterRegistry registry;
 
     public OnboardingActivitiesImpl(JdbcClient jdbc, EventPublisher events,
                                     @Qualifier("mappingClient") RestClient mapping,
                                     @Qualifier("atfinityClient") RestClient atfinity,
                                     @Qualifier("essenceClient") RestClient essence,
                                     @Qualifier("threddClient") RestClient thredd,
-                                    bank.pbp.common.market.MarketPack market) {
+                                    bank.pbp.common.market.MarketPack market,
+                                    MeterRegistry registry) {
         this.market = market;
+        this.registry = registry;
         this.jdbc = jdbc;
         this.events = events;
         this.mapping = mapping;
@@ -101,8 +107,10 @@ public class OnboardingActivitiesImpl implements OnboardingActivities {
 
     @Override
     public void recordStep(OnboardingCommand c, String step, String sagaStatus) {
+        // referred stays true once the saga has waited for a person (KYC_REFERRED), for the decision-time SLO.
         withCorrelation(c.correlationId(), () -> jdbc.sql("""
-                        UPDATE saga SET current_step = :step, status = :status, updated_at = now()
+                        UPDATE saga SET current_step = :step, status = :status, updated_at = now(),
+                                        referred = referred OR :step = 'KYC_REFERRED'
                         WHERE saga_id = :id""")
                 .param("step", step).param("status", sagaStatus).param("id", UUID.fromString(c.onboardingId()))
                 .update());
@@ -182,6 +190,7 @@ public class OnboardingActivitiesImpl implements OnboardingActivities {
                             WHERE saga_id = :id""")
                     .param("step", s.step()).param("status", sagaStatus).param("id", UUID.fromString(c.onboardingId()))
                     .update();
+            recordDecisionTime(c, s);
             String type = switch (s.status()) {
                 case "COMPLETED" -> "onboarding.completed";
                 case "REJECTED" -> "onboarding.rejected";
@@ -201,6 +210,30 @@ public class OnboardingActivitiesImpl implements OnboardingActivities {
             log.info("{} onboardingId={} customerId={}", type, s.onboardingId(), s.customerId());
             return null;
         });
+    }
+
+    /**
+     * pbp_onboarding_decision_seconds{outcome, referred}: from sign-up to the saga's end. Read by the journey SLO
+     * "onboarding decided within 10 minutes" (infra/observability/slo/generate_slo_rules.py), which leaves out
+     * onboardings that waited for a person (referred="true"). Observability only: never fails the activity.
+     */
+    private void recordDecisionTime(OnboardingCommand c, OnboardingStatus s) {
+        try {
+            jdbc.sql("SELECT extract(epoch FROM now() - started_at) AS secs, referred FROM saga WHERE saga_id = :id")
+                    .param("id", UUID.fromString(c.onboardingId()))
+                    .query((rs, n) -> {
+                        Timer.builder("pbp.onboarding.decision")
+                                .description("Sign-up to decision (completed, rejected or failed)")
+                                .tag("outcome", s.status() == null ? "UNKNOWN" : s.status())
+                                .tag("referred", String.valueOf(rs.getBoolean("referred")))
+                                .register(registry)
+                                .record(Duration.ofMillis((long) (rs.getDouble("secs") * 1000)));
+                        return null;
+                    })
+                    .list();
+        } catch (RuntimeException e) {
+            log.warn("onboarding decision time not recorded for {}: {}", c.onboardingId(), e.toString());
+        }
     }
 
     /** Links a vendor ID to the customer (idempotent in the mapping service). Returns the ref ID. */

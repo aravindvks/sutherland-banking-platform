@@ -112,15 +112,15 @@ groups:
             / (sum(rate(pbp_payment_transitions_total{status="INITIATED"}[30d])))
         labels: { slo: payments-processing, journey: PAY }
       - record: slo:objective:ratio
-        expr: vector(0.995)
+        expr: vector(0.999)
         labels: { slo: payments-processing, journey: PAY }
       - record: slo:error_budget_remaining:ratio
-        expr: 1 - slo:error_ratio:rate30d{slo="payments-processing"} / 0.005
+        expr: 1 - slo:error_ratio:rate30d{slo="payments-processing"} / 0.001
         labels: { slo: payments-processing, journey: PAY }
       - alert: SloBurnFast
         expr: |
-          (slo:error_ratio:rate1h{slo="payments-processing"} > 14.4 * 0.005 and slo:error_ratio:rate5m{slo="payments-processing"} > 14.4 * 0.005)
-              or (slo:error_ratio:rate6h{slo="payments-processing"} > 6 * 0.005 and slo:error_ratio:rate30m{slo="payments-processing"} > 6 * 0.005)
+          (slo:error_ratio:rate1h{slo="payments-processing"} > 14.4 * 0.001 and slo:error_ratio:rate5m{slo="payments-processing"} > 14.4 * 0.001)
+              or (slo:error_ratio:rate6h{slo="payments-processing"} > 6 * 0.001 and slo:error_ratio:rate30m{slo="payments-processing"} > 6 * 0.001)
         for: 2m
         labels: { severity: page, slo: payments-processing, journey: PAY }
         annotations:
@@ -129,8 +129,8 @@ groups:
           runbook: docs/runbooks/alerts/slo.md#sloburnfast
       - alert: SloBurnSlow
         expr: |
-          (slo:error_ratio:rate1d{slo="payments-processing"} > 3 * 0.005 and slo:error_ratio:rate2h{slo="payments-processing"} > 3 * 0.005)
-              or (slo:error_ratio:rate3d{slo="payments-processing"} > 1 * 0.005 and slo:error_ratio:rate6h{slo="payments-processing"} > 1 * 0.005)
+          (slo:error_ratio:rate1d{slo="payments-processing"} > 3 * 0.001 and slo:error_ratio:rate2h{slo="payments-processing"} > 3 * 0.001)
+              or (slo:error_ratio:rate3d{slo="payments-processing"} > 1 * 0.001 and slo:error_ratio:rate6h{slo="payments-processing"} > 1 * 0.001)
         for: 2m
         labels: { severity: ticket, slo: payments-processing, journey: PAY }
         annotations:
@@ -141,42 +141,42 @@ groups:
     rules:
       - record: slo:error_ratio:rate5m
         expr: |
-          (sum(rate(pbp_ehi_decision_seconds_count{type!~"PRESENTMENT|REVERSAL"}[5m])) - sum(rate(pbp_ehi_decision_seconds_bucket{type!~"PRESENTMENT|REVERSAL",le="2.0"}[5m])))
+          (sum(rate(pbp_ehi_decision_seconds_count{type!~"PRESENTMENT|REVERSAL"}[5m])) - sum(rate(pbp_ehi_decision_seconds_bucket{type!~"PRESENTMENT|REVERSAL",le="1.0"}[5m])))
             / (sum(rate(pbp_ehi_decision_seconds_count{type!~"PRESENTMENT|REVERSAL"}[5m])))
         labels: { slo: card-auth-latency, journey: TXN }
       - record: slo:error_ratio:rate30m
         expr: |
-          (sum(rate(pbp_ehi_decision_seconds_count{type!~"PRESENTMENT|REVERSAL"}[30m])) - sum(rate(pbp_ehi_decision_seconds_bucket{type!~"PRESENTMENT|REVERSAL",le="2.0"}[30m])))
+          (sum(rate(pbp_ehi_decision_seconds_count{type!~"PRESENTMENT|REVERSAL"}[30m])) - sum(rate(pbp_ehi_decision_seconds_bucket{type!~"PRESENTMENT|REVERSAL",le="1.0"}[30m])))
             / (sum(rate(pbp_ehi_decision_seconds_count{type!~"PRESENTMENT|REVERSAL"}[30m])))
         labels: { slo: card-auth-latency, journey: TXN }
       - record: slo:error_ratio:rate1h
         expr: |
-          (sum(rate(pbp_ehi_decision_seconds_count{type!~"PRESENTMENT|REVERSAL"}[1h])) - sum(rate(pbp_ehi_decision_seconds_bucket{type!~"PRESENTMENT|REVERSAL",le="2.0"}[1h])))
+          (sum(rate(pbp_ehi_decision_seconds_count{type!~"PRESENTMENT|REVERSAL"}[1h])) - sum(rate(pbp_ehi_decision_seconds_bucket{type!~"PRESENTMENT|REVERSAL",le="1.0"}[1h])))
             / (sum(rate(pbp_ehi_decision_seconds_count{type!~"PRESENTMENT|REVERSAL"}[1h])))
         labels: { slo: card-auth-latency, journey: TXN }
       - record: slo:error_ratio:rate2h
         expr: |
-          (sum(rate(pbp_ehi_decision_seconds_count{type!~"PRESENTMENT|REVERSAL"}[2h])) - sum(rate(pbp_ehi_decision_seconds_bucket{type!~"PRESENTMENT|REVERSAL",le="2.0"}[2h])))
+          (sum(rate(pbp_ehi_decision_seconds_count{type!~"PRESENTMENT|REVERSAL"}[2h])) - sum(rate(pbp_ehi_decision_seconds_bucket{type!~"PRESENTMENT|REVERSAL",le="1.0"}[2h])))
             / (sum(rate(pbp_ehi_decision_seconds_count{type!~"PRESENTMENT|REVERSAL"}[2h])))
         labels: { slo: card-auth-latency, journey: TXN }
       - record: slo:error_ratio:rate6h
         expr: |
-          (sum(rate(pbp_ehi_decision_seconds_count{type!~"PRESENTMENT|REVERSAL"}[6h])) - sum(rate(pbp_ehi_decision_seconds_bucket{type!~"PRESENTMENT|REVERSAL",le="2.0"}[6h])))
+          (sum(rate(pbp_ehi_decision_seconds_count{type!~"PRESENTMENT|REVERSAL"}[6h])) - sum(rate(pbp_ehi_decision_seconds_bucket{type!~"PRESENTMENT|REVERSAL",le="1.0"}[6h])))
             / (sum(rate(pbp_ehi_decision_seconds_count{type!~"PRESENTMENT|REVERSAL"}[6h])))
         labels: { slo: card-auth-latency, journey: TXN }
       - record: slo:error_ratio:rate1d
         expr: |
-          (sum(rate(pbp_ehi_decision_seconds_count{type!~"PRESENTMENT|REVERSAL"}[1d])) - sum(rate(pbp_ehi_decision_seconds_bucket{type!~"PRESENTMENT|REVERSAL",le="2.0"}[1d])))
+          (sum(rate(pbp_ehi_decision_seconds_count{type!~"PRESENTMENT|REVERSAL"}[1d])) - sum(rate(pbp_ehi_decision_seconds_bucket{type!~"PRESENTMENT|REVERSAL",le="1.0"}[1d])))
             / (sum(rate(pbp_ehi_decision_seconds_count{type!~"PRESENTMENT|REVERSAL"}[1d])))
         labels: { slo: card-auth-latency, journey: TXN }
       - record: slo:error_ratio:rate3d
         expr: |
-          (sum(rate(pbp_ehi_decision_seconds_count{type!~"PRESENTMENT|REVERSAL"}[3d])) - sum(rate(pbp_ehi_decision_seconds_bucket{type!~"PRESENTMENT|REVERSAL",le="2.0"}[3d])))
+          (sum(rate(pbp_ehi_decision_seconds_count{type!~"PRESENTMENT|REVERSAL"}[3d])) - sum(rate(pbp_ehi_decision_seconds_bucket{type!~"PRESENTMENT|REVERSAL",le="1.0"}[3d])))
             / (sum(rate(pbp_ehi_decision_seconds_count{type!~"PRESENTMENT|REVERSAL"}[3d])))
         labels: { slo: card-auth-latency, journey: TXN }
       - record: slo:error_ratio:rate30d
         expr: |
-          (sum(rate(pbp_ehi_decision_seconds_count{type!~"PRESENTMENT|REVERSAL"}[30d])) - sum(rate(pbp_ehi_decision_seconds_bucket{type!~"PRESENTMENT|REVERSAL",le="2.0"}[30d])))
+          (sum(rate(pbp_ehi_decision_seconds_count{type!~"PRESENTMENT|REVERSAL"}[30d])) - sum(rate(pbp_ehi_decision_seconds_bucket{type!~"PRESENTMENT|REVERSAL",le="1.0"}[30d])))
             / (sum(rate(pbp_ehi_decision_seconds_count{type!~"PRESENTMENT|REVERSAL"}[30d])))
         labels: { slo: card-auth-latency, journey: TXN }
       - record: slo:objective:ratio
@@ -192,7 +192,7 @@ groups:
         for: 2m
         labels: { severity: page, slo: card-auth-latency, journey: TXN }
         annotations:
-          summary: "Card authorisations answered within 2 s: failures are burning the error budget fast enough to spend the 30-day error budget within days"
+          summary: "Card authorisations answered within 1 s: failures are burning the error budget fast enough to spend the 30-day error budget within days"
           dashboard: pbp-cards
           runbook: docs/runbooks/alerts/slo.md#sloburnfast
       - alert: SloBurnSlow
@@ -202,7 +202,7 @@ groups:
         for: 2m
         labels: { severity: ticket, slo: card-auth-latency, journey: TXN }
         annotations:
-          summary: "Card authorisations answered within 2 s: failures are burning the error budget faster than the 30-day error budget allows"
+          summary: "Card authorisations answered within 1 s: failures are burning the error budget faster than the 30-day error budget allows"
           dashboard: pbp-cards
           runbook: docs/runbooks/alerts/slo.md#sloburnslow
   - name: slo-card-auth-availability
@@ -341,29 +341,97 @@ groups:
           summary: "Onboarding reaches a decision without a technical failure: failures are burning the error budget faster than the 30-day error budget allows"
           dashboard: pbp-onboarding
           runbook: docs/runbooks/alerts/slo.md#sloburnslow
+  - name: slo-onboarding-decided-in-time
+    rules:
+      - record: slo:error_ratio:rate5m
+        expr: |
+          (sum(rate(pbp_onboarding_decision_seconds_count{referred="false"}[5m])) - sum(rate(pbp_onboarding_decision_seconds_bucket{referred="false",le="600.0"}[5m])))
+            / (sum(rate(pbp_onboarding_decision_seconds_count{referred="false"}[5m])))
+        labels: { slo: onboarding-decided-in-time, journey: ONB }
+      - record: slo:error_ratio:rate30m
+        expr: |
+          (sum(rate(pbp_onboarding_decision_seconds_count{referred="false"}[30m])) - sum(rate(pbp_onboarding_decision_seconds_bucket{referred="false",le="600.0"}[30m])))
+            / (sum(rate(pbp_onboarding_decision_seconds_count{referred="false"}[30m])))
+        labels: { slo: onboarding-decided-in-time, journey: ONB }
+      - record: slo:error_ratio:rate1h
+        expr: |
+          (sum(rate(pbp_onboarding_decision_seconds_count{referred="false"}[1h])) - sum(rate(pbp_onboarding_decision_seconds_bucket{referred="false",le="600.0"}[1h])))
+            / (sum(rate(pbp_onboarding_decision_seconds_count{referred="false"}[1h])))
+        labels: { slo: onboarding-decided-in-time, journey: ONB }
+      - record: slo:error_ratio:rate2h
+        expr: |
+          (sum(rate(pbp_onboarding_decision_seconds_count{referred="false"}[2h])) - sum(rate(pbp_onboarding_decision_seconds_bucket{referred="false",le="600.0"}[2h])))
+            / (sum(rate(pbp_onboarding_decision_seconds_count{referred="false"}[2h])))
+        labels: { slo: onboarding-decided-in-time, journey: ONB }
+      - record: slo:error_ratio:rate6h
+        expr: |
+          (sum(rate(pbp_onboarding_decision_seconds_count{referred="false"}[6h])) - sum(rate(pbp_onboarding_decision_seconds_bucket{referred="false",le="600.0"}[6h])))
+            / (sum(rate(pbp_onboarding_decision_seconds_count{referred="false"}[6h])))
+        labels: { slo: onboarding-decided-in-time, journey: ONB }
+      - record: slo:error_ratio:rate1d
+        expr: |
+          (sum(rate(pbp_onboarding_decision_seconds_count{referred="false"}[1d])) - sum(rate(pbp_onboarding_decision_seconds_bucket{referred="false",le="600.0"}[1d])))
+            / (sum(rate(pbp_onboarding_decision_seconds_count{referred="false"}[1d])))
+        labels: { slo: onboarding-decided-in-time, journey: ONB }
+      - record: slo:error_ratio:rate3d
+        expr: |
+          (sum(rate(pbp_onboarding_decision_seconds_count{referred="false"}[3d])) - sum(rate(pbp_onboarding_decision_seconds_bucket{referred="false",le="600.0"}[3d])))
+            / (sum(rate(pbp_onboarding_decision_seconds_count{referred="false"}[3d])))
+        labels: { slo: onboarding-decided-in-time, journey: ONB }
+      - record: slo:error_ratio:rate30d
+        expr: |
+          (sum(rate(pbp_onboarding_decision_seconds_count{referred="false"}[30d])) - sum(rate(pbp_onboarding_decision_seconds_bucket{referred="false",le="600.0"}[30d])))
+            / (sum(rate(pbp_onboarding_decision_seconds_count{referred="false"}[30d])))
+        labels: { slo: onboarding-decided-in-time, journey: ONB }
+      - record: slo:objective:ratio
+        expr: vector(0.95)
+        labels: { slo: onboarding-decided-in-time, journey: ONB }
+      - record: slo:error_budget_remaining:ratio
+        expr: 1 - slo:error_ratio:rate30d{slo="onboarding-decided-in-time"} / 0.05
+        labels: { slo: onboarding-decided-in-time, journey: ONB }
+      - alert: SloBurnFast
+        expr: |
+          (slo:error_ratio:rate1h{slo="onboarding-decided-in-time"} > 14.4 * 0.05 and slo:error_ratio:rate5m{slo="onboarding-decided-in-time"} > 14.4 * 0.05)
+              or (slo:error_ratio:rate6h{slo="onboarding-decided-in-time"} > 6 * 0.05 and slo:error_ratio:rate30m{slo="onboarding-decided-in-time"} > 6 * 0.05)
+        for: 2m
+        labels: { severity: page, slo: onboarding-decided-in-time, journey: ONB }
+        annotations:
+          summary: "Onboarding decided within 10 minutes (manual referrals excluded): failures are burning the error budget fast enough to spend the 30-day error budget within days"
+          dashboard: pbp-onboarding
+          runbook: docs/runbooks/alerts/slo.md#sloburnfast
+      - alert: SloBurnSlow
+        expr: |
+          (slo:error_ratio:rate1d{slo="onboarding-decided-in-time"} > 3 * 0.05 and slo:error_ratio:rate2h{slo="onboarding-decided-in-time"} > 3 * 0.05)
+              or (slo:error_ratio:rate3d{slo="onboarding-decided-in-time"} > 1 * 0.05 and slo:error_ratio:rate6h{slo="onboarding-decided-in-time"} > 1 * 0.05)
+        for: 2m
+        labels: { severity: ticket, slo: onboarding-decided-in-time, journey: ONB }
+        annotations:
+          summary: "Onboarding decided within 10 minutes (manual referrals excluded): failures are burning the error budget faster than the 30-day error budget allows"
+          dashboard: pbp-onboarding
+          runbook: docs/runbooks/alerts/slo.md#sloburnslow
   - name: ibs-make-a-payment
     rules:
       - record: ibs:disrupted
         expr: max(slo:error_ratio:rate5m{slo=~"fps-completion|payments-processing"} > bool 0.05) or vector(0)
         labels: { ibs: make-a-payment }
       - record: ibs:impact_tolerance:minutes
-        expr: vector(120)
+        expr: vector(240)
         labels: { ibs: make-a-payment }
       - record: ibs:disrupted_minutes:24h
         expr: avg_over_time(ibs:disrupted{ibs="make-a-payment"}[24h]) * 1440
         labels: { ibs: make-a-payment }
       - alert: IbsHalfTolerance
-        expr: min_over_time(ibs:disrupted{ibs="make-a-payment"}[60m]) == 1
-        labels: { severity: page, ibs: make-a-payment }
-        annotations:
-          summary: "Make a payment has been disrupted for 60 minutes, half its impact tolerance"
-          dashboard: pbp-journeys
-          runbook: docs/runbooks/alerts/slo.md#ibshalftolerance
-      - alert: IbsToleranceBreached
         expr: min_over_time(ibs:disrupted{ibs="make-a-payment"}[120m]) == 1
         labels: { severity: page, ibs: make-a-payment }
         annotations:
-          summary: "Make a payment has been disrupted for 120 minutes: its impact tolerance is breached"
+          summary: "Make a payment has been disrupted for 120 minutes, half its impact tolerance"
+          dashboard: pbp-journeys
+          runbook: docs/runbooks/alerts/slo.md#ibshalftolerance
+      - alert: IbsToleranceBreached
+        expr: min_over_time(ibs:disrupted{ibs="make-a-payment"}[240m]) == 1
+        labels: { severity: page, ibs: make-a-payment }
+        annotations:
+          summary: "Make a payment has been disrupted for 240 minutes: its impact tolerance is breached"
           dashboard: pbp-journeys
           runbook: docs/runbooks/alerts/slo.md#ibstolerancebreached
   - name: ibs-pay-by-card
@@ -372,29 +440,29 @@ groups:
         expr: max(slo:error_ratio:rate5m{slo=~"card-auth-latency|card-auth-availability"} > bool 0.05) or vector(0)
         labels: { ibs: pay-by-card }
       - record: ibs:impact_tolerance:minutes
-        expr: vector(60)
+        expr: vector(120)
         labels: { ibs: pay-by-card }
       - record: ibs:disrupted_minutes:24h
         expr: avg_over_time(ibs:disrupted{ibs="pay-by-card"}[24h]) * 1440
         labels: { ibs: pay-by-card }
       - alert: IbsHalfTolerance
-        expr: min_over_time(ibs:disrupted{ibs="pay-by-card"}[30m]) == 1
-        labels: { severity: page, ibs: pay-by-card }
-        annotations:
-          summary: "Pay by card has been disrupted for 30 minutes, half its impact tolerance"
-          dashboard: pbp-journeys
-          runbook: docs/runbooks/alerts/slo.md#ibshalftolerance
-      - alert: IbsToleranceBreached
         expr: min_over_time(ibs:disrupted{ibs="pay-by-card"}[60m]) == 1
         labels: { severity: page, ibs: pay-by-card }
         annotations:
-          summary: "Pay by card has been disrupted for 60 minutes: its impact tolerance is breached"
+          summary: "Pay by card has been disrupted for 60 minutes, half its impact tolerance"
+          dashboard: pbp-journeys
+          runbook: docs/runbooks/alerts/slo.md#ibshalftolerance
+      - alert: IbsToleranceBreached
+        expr: min_over_time(ibs:disrupted{ibs="pay-by-card"}[120m]) == 1
+        labels: { severity: page, ibs: pay-by-card }
+        annotations:
+          summary: "Pay by card has been disrupted for 120 minutes: its impact tolerance is breached"
           dashboard: pbp-journeys
           runbook: docs/runbooks/alerts/slo.md#ibstolerancebreached
   - name: ibs-open-an-account
     rules:
       - record: ibs:disrupted
-        expr: max(slo:error_ratio:rate5m{slo=~"onboarding-decided"} > bool 0.05) or vector(0)
+        expr: max(slo:error_ratio:rate5m{slo=~"onboarding-decided|onboarding-decided-in-time"} > bool 0.05) or vector(0)
         labels: { ibs: open-an-account }
       - record: ibs:impact_tolerance:minutes
         expr: vector(1440)

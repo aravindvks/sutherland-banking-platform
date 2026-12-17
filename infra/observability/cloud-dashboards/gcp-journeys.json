@@ -81,7 +81,7 @@
         "width": 8,
         "height": 10,
         "widget": {
-          "title": "TXN \u00b7 Card authorisations answered within 2 s",
+          "title": "TXN \u00b7 Card authorisations answered within 1 s",
           "scorecard": {
             "timeSeriesQuery": {
               "prometheusQuery": "slo:error_budget_remaining:ratio{slo=\"card-auth-latency\"}",
@@ -171,6 +171,36 @@
         "width": 8,
         "height": 10,
         "widget": {
+          "title": "ONB \u00b7 Onboarding decided within 10 minutes (manual referrals excluded)",
+          "scorecard": {
+            "timeSeriesQuery": {
+              "prometheusQuery": "slo:error_budget_remaining:ratio{slo=\"onboarding-decided-in-time\"}",
+              "unitOverride": "1"
+            },
+            "thresholds": [
+              {
+                "value": 0,
+                "color": "RED",
+                "direction": "BELOW"
+              },
+              {
+                "value": 0.25,
+                "color": "YELLOW",
+                "direction": "BELOW"
+              }
+            ],
+            "sparkChartView": {
+              "sparkChartType": "SPARK_LINE"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 12,
+        "width": 8,
+        "height": 10,
+        "widget": {
           "title": "SLOs paging now",
           "scorecard": {
             "timeSeriesQuery": {
@@ -191,7 +221,7 @@
         }
       },
       {
-        "xPos": 0,
+        "xPos": 8,
         "yPos": 12,
         "width": 24,
         "height": 16,
@@ -219,8 +249,8 @@
         }
       },
       {
-        "xPos": 24,
-        "yPos": 12,
+        "xPos": 0,
+        "yPos": 28,
         "width": 24,
         "height": 16,
         "widget": {
@@ -248,7 +278,7 @@
       },
       {
         "xPos": 0,
-        "yPos": 28,
+        "yPos": 44,
         "width": 48,
         "height": 14,
         "widget": {
@@ -267,7 +297,7 @@
       },
       {
         "xPos": 0,
-        "yPos": 42,
+        "yPos": 58,
         "width": 48,
         "height": 2,
         "widget": {
@@ -279,7 +309,7 @@
       },
       {
         "xPos": 0,
-        "yPos": 44,
+        "yPos": 60,
         "width": 16,
         "height": 16,
         "widget": {
@@ -303,7 +333,7 @@
       },
       {
         "xPos": 16,
-        "yPos": 44,
+        "yPos": 60,
         "width": 16,
         "height": 16,
         "widget": {
@@ -327,7 +357,7 @@
       },
       {
         "xPos": 32,
-        "yPos": 44,
+        "yPos": 60,
         "width": 16,
         "height": 16,
         "widget": {
@@ -351,7 +381,7 @@
       },
       {
         "xPos": 0,
-        "yPos": 60,
+        "yPos": 76,
         "width": 48,
         "height": 2,
         "widget": {
@@ -363,14 +393,44 @@
       },
       {
         "xPos": 0,
-        "yPos": 62,
+        "yPos": 78,
         "width": 16,
         "height": 10,
         "widget": {
-          "title": "Make a payment \u00b7 disrupted in the last 24 h (tolerance 120 min)",
+          "title": "Make a payment \u00b7 disrupted in the last 24 h (tolerance 240 min)",
           "scorecard": {
             "timeSeriesQuery": {
               "prometheusQuery": "ibs:disrupted_minutes:24h{ibs=\"make-a-payment\"}",
+              "unitOverride": "min"
+            },
+            "thresholds": [
+              {
+                "value": 120,
+                "color": "YELLOW",
+                "direction": "ABOVE"
+              },
+              {
+                "value": 240,
+                "color": "RED",
+                "direction": "ABOVE"
+              }
+            ],
+            "sparkChartView": {
+              "sparkChartType": "SPARK_LINE"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 16,
+        "yPos": 78,
+        "width": 16,
+        "height": 10,
+        "widget": {
+          "title": "Pay by card \u00b7 disrupted in the last 24 h (tolerance 120 min)",
+          "scorecard": {
+            "timeSeriesQuery": {
+              "prometheusQuery": "ibs:disrupted_minutes:24h{ibs=\"pay-by-card\"}",
               "unitOverride": "min"
             },
             "thresholds": [
@@ -392,38 +452,8 @@
         }
       },
       {
-        "xPos": 16,
-        "yPos": 62,
-        "width": 16,
-        "height": 10,
-        "widget": {
-          "title": "Pay by card \u00b7 disrupted in the last 24 h (tolerance 60 min)",
-          "scorecard": {
-            "timeSeriesQuery": {
-              "prometheusQuery": "ibs:disrupted_minutes:24h{ibs=\"pay-by-card\"}",
-              "unitOverride": "min"
-            },
-            "thresholds": [
-              {
-                "value": 30,
-                "color": "YELLOW",
-                "direction": "ABOVE"
-              },
-              {
-                "value": 60,
-                "color": "RED",
-                "direction": "ABOVE"
-              }
-            ],
-            "sparkChartView": {
-              "sparkChartType": "SPARK_LINE"
-            }
-          }
-        }
-      },
-      {
         "xPos": 32,
-        "yPos": 62,
+        "yPos": 78,
         "width": 16,
         "height": 10,
         "widget": {
@@ -453,7 +483,7 @@
       },
       {
         "xPos": 0,
-        "yPos": 72,
+        "yPos": 88,
         "width": 48,
         "height": 12,
         "widget": {
@@ -477,7 +507,7 @@
       },
       {
         "xPos": 0,
-        "yPos": 84,
+        "yPos": 100,
         "width": 48,
         "height": 2,
         "widget": {
@@ -489,7 +519,7 @@
       },
       {
         "xPos": 0,
-        "yPos": 86,
+        "yPos": 102,
         "width": 12,
         "height": 8,
         "widget": {
@@ -508,7 +538,7 @@
       },
       {
         "xPos": 12,
-        "yPos": 86,
+        "yPos": 102,
         "width": 12,
         "height": 8,
         "widget": {
@@ -533,7 +563,7 @@
       },
       {
         "xPos": 24,
-        "yPos": 86,
+        "yPos": 102,
         "width": 12,
         "height": 8,
         "widget": {
@@ -558,7 +588,7 @@
       },
       {
         "xPos": 36,
-        "yPos": 86,
+        "yPos": 102,
         "width": 12,
         "height": 8,
         "widget": {
@@ -583,7 +613,7 @@
       },
       {
         "xPos": 0,
-        "yPos": 94,
+        "yPos": 110,
         "width": 24,
         "height": 16,
         "widget": {
@@ -607,7 +637,7 @@
       },
       {
         "xPos": 24,
-        "yPos": 94,
+        "yPos": 110,
         "width": 24,
         "height": 16,
         "widget": {

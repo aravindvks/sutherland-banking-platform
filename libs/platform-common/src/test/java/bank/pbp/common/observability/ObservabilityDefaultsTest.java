@@ -90,6 +90,9 @@ class ObservabilityDefaultsTest {
         StandardEnvironment env = new StandardEnvironment();
         new ObservabilityDefaults().postProcessEnvironment(env, null);
         assertThat(env.getProperty("management.metrics.distribution.slo.pbp.payment.completion")).isEqualTo("15s");
-        assertThat(env.getProperty("management.metrics.distribution.slo.pbp.ehi.decision")).isEqualTo("2s");
+        assertThat(env.getProperty("management.metrics.distribution.slo.pbp.ehi.decision")).isEqualTo("1s,2s");
+        assertThat(env.getProperty("management.metrics.distribution.slo.pbp.onboarding.decision")).isEqualTo("10m");
+        assertThat(env.getProperty("management.metrics.distribution.percentiles-histogram.pbp.onboarding.decision"))
+                .isEqualTo("true");
     }
 }

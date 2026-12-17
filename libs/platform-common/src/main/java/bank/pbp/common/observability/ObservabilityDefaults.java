@@ -60,13 +60,16 @@ public class ObservabilityDefaults implements EnvironmentPostProcessor {
             p.put("management.opentelemetry.resource-attributes.pbp.bank", bank);
         }
         for (String timer : new String[] {"http.server.requests", "http.client.requests",
-                "spring.kafka.listener", "pbp.ehi.decision", "pbp.events.delivery", "pbp.payment.completion"}) {
+                "spring.kafka.listener", "pbp.ehi.decision", "pbp.events.delivery", "pbp.payment.completion",
+                "pbp.onboarding.decision"}) {
             p.put("management.metrics.distribution.percentiles-histogram." + timer, "true");
         }
         // Exact bucket boundaries at the journey SLO thresholds (infra/observability/slo/generate_slo_rules.py), so
-        // "within 15 s" and "within 2 s" are counted, not estimated from the nearest default bucket.
+        // "within 15 s", "within 1 s" and "within 10 min" are counted, not estimated from the nearest default bucket.
+        // 2 s stays for the EhiOverTimeBudget alert (the card processor's hard limit).
         p.put("management.metrics.distribution.slo.pbp.payment.completion", "15s");
-        p.put("management.metrics.distribution.slo.pbp.ehi.decision", "2s");
+        p.put("management.metrics.distribution.slo.pbp.ehi.decision", "1s,2s");
+        p.put("management.metrics.distribution.slo.pbp.onboarding.decision", "10m");
         p.put("management.endpoints.web.exposure.include", "health,info,prometheus");
         p.put("spring.kafka.template.observation-enabled", "true");
         p.put("spring.kafka.listener.observation-enabled", "true");

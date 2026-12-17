@@ -12,8 +12,8 @@ For each SLO it writes:
     ibs:impact_tolerance:minutes, and two alerts: IbsHalfTolerance and IbsToleranceBreached (both page).
 
 Every series carries slo and journey (the correlation-ID journey type: ONB, PAY, CRD, TXN, CUS, REC).
-Objectives are starting points; the ones marked DECISION need the bank to agree them (a pilot bank sets the
-first real values). Only standard-library Python, like generate_dashboards.py.
+Objectives are the recommended starting targets (17 Dec 2026). Every one marked DECISION is pending the pilot
+baseline: measure four weeks, then the bank agrees each target just below what the system delivers. Only standard-library Python, like generate_dashboards.py.
 """
 import pathlib
 
@@ -27,7 +27,7 @@ SLOS = [
         "id": "fps-completion",
         "journey": "PAY",
         "name": "Faster Payments complete within 15 s",
-        "objective": 0.995,  # DECISION: the pilot bank's target
+        "objective": 0.995,  # DECISION, pending pilot baseline: 0.999 once four weeks show the platform holds it
         "total": 'sum(rate(pbp_payment_completion_seconds_count{{type="FPS"}}[{w}]))',
         "error": 'sum(rate(pbp_payment_completion_seconds_count{{type="FPS"}}[{w}]))'
                  ' - sum(rate(pbp_payment_completion_seconds_bucket{{type="FPS",le="15.0"}}[{w}]))',
@@ -37,7 +37,7 @@ SLOS = [
         "id": "payments-processing",
         "journey": "PAY",
         "name": "Outbound payments processed without a technical failure",
-        "objective": 0.995,  # DECISION
+        "objective": 0.999,  # DECISION, pending pilot baseline: business rejections are excluded, so 1 in 1,000
         # FAILED is a technical failure; REJECTED is a business decision (compliance, limits) and is not counted.
         "total": 'sum(rate(pbp_payment_transitions_total{{status="INITIATED"}}[{w}]))',
         "error": 'sum(rate(pbp_payment_transitions_total{{status="FAILED"}}[{w}]))',
@@ -46,18 +46,20 @@ SLOS = [
     {
         "id": "card-auth-latency",
         "journey": "TXN",
-        "name": "Card authorisations answered within 2 s",
-        "objective": 0.999,  # DECISION: the card processor's real time limit (same as EhiOverTimeBudget)
+        "name": "Card authorisations answered within 1 s",
+        # DECISION, pending pilot baseline. Half the card processor's limit (about 2 s; EhiOverTimeBudget still
+        # alerts at 2 s), leaving room for the network. p99 under 500 ms is tracked on the dashboard, not an SLO.
+        "objective": 0.999,
         "total": 'sum(rate(pbp_ehi_decision_seconds_count{{type!~"PRESENTMENT|REVERSAL"}}[{w}]))',
         "error": 'sum(rate(pbp_ehi_decision_seconds_count{{type!~"PRESENTMENT|REVERSAL"}}[{w}]))'
-                 ' - sum(rate(pbp_ehi_decision_seconds_bucket{{type!~"PRESENTMENT|REVERSAL",le="2.0"}}[{w}]))',
+                 ' - sum(rate(pbp_ehi_decision_seconds_bucket{{type!~"PRESENTMENT|REVERSAL",le="1.0"}}[{w}]))',
         "dashboard": "pbp-cards",
     },
     {
         "id": "card-auth-availability",
         "journey": "TXN",
         "name": "Card authorisations not declined for a technical fault",
-        "objective": 0.9995,  # DECISION
+        "objective": 0.9995,  # DECISION, pending pilot baseline: 0.9999 later
         "total": 'sum(rate(pbp_ehi_decision_seconds_count{{type!~"PRESENTMENT|REVERSAL"}}[{w}]))',
         "error": 'sum(rate(pbp_ehi_decision_seconds_count{{type!~"PRESENTMENT|REVERSAL",reason="CORE_UNAVAILABLE"}}[{w}]))',
         "dashboard": "pbp-cards",
@@ -66,9 +68,21 @@ SLOS = [
         "id": "onboarding-decided",
         "journey": "ONB",
         "name": "Onboarding reaches a decision without a technical failure",
-        "objective": 0.99,  # DECISION
+        "objective": 0.99,  # DECISION, pending pilot baseline
         "total": 'sum(rate(pbp_events_published_total{{type="onboarding.start"}}[{w}]))',
         "error": 'sum(rate(pbp_events_published_total{{type="onboarding.failed"}}[{w}]))',
+        "dashboard": "pbp-onboarding",
+    },
+    {
+        "id": "onboarding-decided-in-time",
+        "journey": "ONB",
+        "name": "Onboarding decided within 10 minutes (manual referrals excluded)",
+        "objective": 0.95,  # DECISION, pending pilot baseline
+        # pbp_onboarding_decision_seconds: sign-up to decision, recorded by the onboarding saga; referred="true"
+        # waited for a person and is left out.
+        "total": 'sum(rate(pbp_onboarding_decision_seconds_count{{referred="false"}}[{w}]))',
+        "error": 'sum(rate(pbp_onboarding_decision_seconds_count{{referred="false"}}[{w}]))'
+                 ' - sum(rate(pbp_onboarding_decision_seconds_bucket{{referred="false",le="600.0"}}[{w}]))',
         "dashboard": "pbp-onboarding",
     },
 ]
@@ -77,14 +91,14 @@ SLOS = [
 # of journey SLOs, with the impact tolerance the bank has set for it (UK operational-resilience rules; DORA in the
 # EU; the market pack says which). A service is disrupted in any 5-minute window where more than disrupted_above
 # of the requests of one of its SLOs fail that SLO. Every value here is a DECISION for the bank's board: these are
-# placeholders until the pilot bank sets its own.
+# the recommended starting tolerances (17 Dec 2026), pending the pilot baseline. Recover well within them.
 IBS = [
     {"id": "make-a-payment", "name": "Make a payment", "slos": ["fps-completion", "payments-processing"],
-     "tolerance_minutes": 120, "disrupted_above": 0.05},    # DECISION
+     "tolerance_minutes": 240, "disrupted_above": 0.05},    # DECISION: 4 h; aim to recover within 1 h
     {"id": "pay-by-card", "name": "Pay by card", "slos": ["card-auth-latency", "card-auth-availability"],
-     "tolerance_minutes": 60, "disrupted_above": 0.05},     # DECISION
-    {"id": "open-an-account", "name": "Open an account", "slos": ["onboarding-decided"],
-     "tolerance_minutes": 1440, "disrupted_above": 0.05},   # DECISION
+     "tolerance_minutes": 120, "disrupted_above": 0.05},    # DECISION: 2 h (card network stand-in softens it); recover within 30 min
+    {"id": "open-an-account", "name": "Open an account", "slos": ["onboarding-decided", "onboarding-decided-in-time"],
+     "tolerance_minutes": 1440, "disrupted_above": 0.05},   # DECISION: 24 h
 ]
 
 # Multi-window, multi-burn-rate alerts (Google SRE workbook): (long window, short window, burn rate).
