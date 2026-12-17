@@ -225,6 +225,14 @@ jobs:
             ./scripts/smoke.sh "$d" 2>&1 | tee -a smoke.log
           done
 
+      # SBP-O11y Experience Centre demo: one payment, found as one trace and printed as a timeline.
+      - name: Trace one payment end to end (demo)
+        if: matrix.set == 'bank-1-everything'
+        shell: bash
+        run: |
+          set -o pipefail
+          ./scripts/demo-trace-payment.sh 2>&1 | tee -a smoke.log
+
       # No card number in any log (cards are tokens and last 4 only).
       - name: Logs hold no card numbers
         run: scripts/check-logs.sh
