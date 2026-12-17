@@ -77,3 +77,13 @@ output "journey_dashboard_id" {
   description = "The SBP-O11y journey SLO dashboard in Cloud Monitoring (o11y_native_backend only)."
   value       = try(google_monitoring_dashboard.journeys[0].id, null)
 }
+
+output "charts_registry" {
+  description = "SBP Deployment Services: where the packaged hub chart is pushed (env.yaml charts.url)."
+  value       = "${var.region}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.charts.repository_id}"
+}
+
+output "project_id" {
+  description = "SBP Deployment Services: env.yaml gcp.projectId."
+  value       = var.project_id
+}

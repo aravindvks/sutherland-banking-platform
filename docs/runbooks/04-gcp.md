@@ -171,3 +171,13 @@ Keep `gcp.webHost`, `gcp.ehiHost` and the four names in `values-gcp.yaml` equal 
 - Disaster recovery: **GCP has one UK region (London)**, so there is no in-country standby region as on OCI, Azure and AWS. Zones inside London cover a zone failure; a second region (for example `europe-west1`, Belgium) is possible only if the bank's data-residency rules allow it. Settle this with the bank before choosing GCP for a UK production bank (phase D).
 - VPC Service Controls around the project's data services.
 - Managed Kafka capacity sized to the production load tests.
+
+
+## SBP Deployment Services
+
+Terraform creates, for SBP-DS: the Artifact Registry repository `sbp-charts` for the hub chart packaged per release
+(output `charts_registry`), read access to it for the External Secrets service account, and the Secret Manager
+secret `pbp-<env>-sbp-git-read-token` with access for the same account. Terraform never holds the token's value:
+add it yourself (`gcloud secrets versions add pbp-<env>-sbp-git-read-token --data-file=-`). SBP-DS needs the outputs
+`project_id`, `cluster_name`, `external_secrets_service_account`, `charts_registry`, and the names of the load
+balancer's address, certificate, security policy and SSL policy, in the environment's `env.yaml`.
